@@ -4,6 +4,8 @@ import ProgressChart from './ProgressChart'
 import type { ChartPoint } from './ProgressChart'
 import { comparableResults, configKey, configLabel, DEFAULT_SETTINGS, parseHistory, parseSettings, personalBests } from './practice'
 import type { Mode, Result, TestConfig } from './practice'
+import { dailyThemeId, getThemeStyle, THEME_BY_ID, THEMES, TYPING_FONTS } from './themes'
+import type { Appearance, CaretStyle, ThemeId, TypingFont } from './themes'
 import './App.css'
 
 type IconName = 'keyboard' | 'chart' | 'book' | 'arrow' | 'sun' | 'moon' | 'help' | 'reset' | 'clock' | 'zap' | 'target' | 'award' | 'chevron' | 'close' | 'check' | 'volume' | 'muted'
@@ -74,6 +76,15 @@ function App() {
   const [wordCount, setWordCount] = useState(restored.settings.wordCount)
   const [punctuation, setPunctuation] = useState(restored.settings.punctuation)
   const [numbers, setNumbers] = useState(restored.settings.numbers)
+  const [theme, setTheme] = useState<ThemeId>(restored.settings.theme)
+  const [appearance, setAppearance] = useState<Appearance>(restored.settings.appearance)
+  const [caretStyle, setCaretStyle] = useState<CaretStyle>(restored.settings.caretStyle)
+  const [typingFont, setTypingFont] = useState<TypingFont>(restored.settings.typingFont)
+  const [favoriteThemes, setFavoriteThemes] = useState<ThemeId[]>(restored.settings.favoriteThemes)
+  const [dailyTheme, setDailyTheme] = useState(restored.settings.dailyTheme)
+  const [favoritesOnly, setFavoritesOnly] = useState(false)
+  const [today, setToday] = useState(() => new Date().toDateString())
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches)
   const [passage, setPassage] = useState(() => makePassage(restored.settings.mode, restored.settings.wordCount, restored.settings.punctuation, restored.settings.numbers))
   const [typed, setTyped] = useState('')
   const [status, setStatus] = useState<Status>('ready')
@@ -87,7 +98,6 @@ function App() {
   const [settingsError, setSettingsError] = useState(restored.error)
   const [notice, setNotice] = useState('')
   const [focused, setFocused] = useState(false)
-  const [dark, setDark] = useState(restored.settings.dark)
   const [help, setHelp] = useState(false)
   const [lastKey, setLastKey] = useState('')
   const [soundEnabled, setSoundEnabled] = useState(true)
@@ -110,9 +120,14 @@ function App() {
   const helpButtonRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const settingsSnapshot = useRef(JSON.stringify(restored.settings))
+  const dark = appearance === 'dark' || (appearance === 'system' && systemDark)
+  const activeTheme = dailyTheme ? dailyThemeId(new Date(today)) : theme
 
   useEffect(() => {
-    const value = JSON.stringify({ mode, duration, wordCount, punctuation, numbers, dark })
+    const value = JSON.stringify({
+      mode, duration, wordCount, punctuation, numbers, theme, appearance,
+      caretStyle, typingFont, favoriteThemes, dailyTheme,
+    })
     if (value === settingsSnapshot.current) return
     settingsSnapshot.current = value
     try {
@@ -122,7 +137,19 @@ function App() {
       console.error('Could not save practice settings:', cause)
       setSettingsError('Your practice settings could not be saved. They will only apply until you reload.')
     }
-  }, [mode, duration, wordCount, punctuation, numbers, dark])
+  }, [mode, duration, wordCount, punctuation, numbers, theme, appearance, caretStyle, typingFont, favoriteThemes, dailyTheme])
+
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-color-scheme: dark)')
+    const update = () => setSystemDark(query.matches)
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setToday(new Date().toDateString()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     mounted.current = true
@@ -289,17 +316,25 @@ function App() {
     const style = getComputedStyle(container)
     const lineHeight = parseFloat(style.lineHeight)
     const height = parseFloat(style.fontSize) * 1.25
-    const x = characterBox.left - containerBox.left + container.scrollLeft - 1
     const characterTop = characterBox.top - containerBox.top + container.scrollTop
-    const y = characterTop + (characterBox.height - height) / 2
+    const row = Math.round(characterTop / lineHeight)
+    const caretStyle = caret.dataset.style
+    const isLine = caretStyle === 'line'
+    const left = characterBox.left - containerBox.left + container.scrollLeft - 1
+    const x = isLine ? Math.max(0, left) : left
+    const caretHeight = caretStyle === 'underline' ? 2 : height
+    const caretWidth = isLine ? 2 : Math.max(characterBox.width, 2)
+    const y = caretStyle === 'underline'
+      ? characterTop + characterBox.height - caretHeight
+      : caretStyle === 'block' ? characterTop : characterTop + (characterBox.height - height) / 2
     const smooth = animate && caret.dataset.positioned === 'true' &&
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches
     caret.dataset.smooth = String(smooth)
-    caret.style.height = `${height}px`
+    caret.style.width = `${caretWidth}px`
+    caret.style.height = `${caretHeight}px`
     caret.style.transform = `translate3d(${x}px, ${y}px, 0)`
     caret.dataset.positioned = 'true'
-    const lineTop = Math.round(characterTop / lineHeight) * lineHeight
-    const scrollTarget = Math.max(0, lineTop - lineHeight)
+    const scrollTarget = Math.max(0, (row - 1) * lineHeight)
     // Keep the active line in view without restarting the same scroll each key.
     if (!smooth || container.dataset.scrollTarget !== String(scrollTarget)) {
       container.scrollTo({ top: scrollTarget, behavior: smooth ? 'smooth' : 'instant' })
@@ -308,10 +343,24 @@ function App() {
   }, [])
 
   useLayoutEffect(() => {
-    positionCaret(status === 'running' && typed.length > 0)
+    positionCaret(status === 'running')
   }, [typed, passage, page, status, positionCaret])
 
+  useLayoutEffect(() => {
+    positionCaret(false)
+  }, [caretStyle, typingFont, positionCaret])
+
   const typingVisible = page === 'practice' && status !== 'finished'
+
+  useLayoutEffect(() => {
+    const caret = animatedCaretRef.current
+    if (!caret || caretStyle !== 'line') return
+    caret.dataset.idle = 'false'
+    if (!focused) return
+    const timer = window.setTimeout(() => { caret.dataset.idle = 'true' }, 550)
+    return () => window.clearTimeout(timer)
+  }, [typed, passage, typingVisible, caretStyle, focused])
+
   useEffect(() => {
     if (!typingVisible) return
     const frame = requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }))
@@ -492,7 +541,9 @@ function App() {
   ]
 
   return (
-    <div className={`app ${dark ? 'dark' : ''}`}>
+    <div className={`app ${dark ? 'dark' : ''} ${activeTheme === 'colorblind-friendly' ? 'color-safe-errors' : ''}`}
+      data-theme={activeTheme} data-caret-style={caretStyle}
+      style={getThemeStyle(activeTheme, dark, TYPING_FONTS.find(font => font.id === typingFont)!.family)}>
       <aside className="sidebar">
         <a className="brand" href="#practice" onClick={() => setPage('practice')} aria-label="Typewell home">
           <span className="brand-icon"><Icon name="keyboard" size={24} /></span>
@@ -513,7 +564,7 @@ function App() {
         </div>
         <div className="sidebar-bottom">
           <div className="appearance-controls">
-            <button onClick={() => setDark(!dark)} aria-label={dark ? 'Switch to light appearance' : 'Switch to dark appearance'}><Icon name={dark ? 'moon' : 'sun'} size={18} /><span>{dark ? 'Dark appearance' : 'Light appearance'}</span></button>
+            <ThemeControls appearance={appearance} caretStyle={caretStyle} typingFont={typingFont} favorites={favoriteThemes} dailyTheme={dailyTheme} favoritesOnly={favoritesOnly} activeTheme={activeTheme} dark={dark} systemDark={systemDark} onThemeChange={setTheme} onAppearanceChange={setAppearance} onCaretStyleChange={setCaretStyle} onTypingFontChange={setTypingFont} onFavoritesChange={setFavoriteThemes} onDailyThemeChange={setDailyTheme} onFavoritesOnlyChange={setFavoritesOnly} />
             <SoundControls enabled={soundEnabled} volume={volume} onToggle={toggleSound} onVolumeChange={updateVolume} />
           </div>
           <button ref={helpButtonRef} onClick={() => setHelp(true)}><Icon name="help" size={18} /><span>Help & shortcuts</span><kbd>?</kbd></button>
@@ -524,7 +575,7 @@ function App() {
       <main>
         <header className="topbar">
           <div className="breadcrumb">Your workspace <Icon name="chevron" size={13} /><span>{navItems.find(item => item.page === page)?.label}</span></div>
-          <div className="topbar-actions"><div className="local-badge"><span /> No account. Just you.</div><button className="mobile-action" onClick={() => setDark(!dark)} aria-label={dark ? 'Switch to light appearance' : 'Switch to dark appearance'}><Icon name={dark ? 'moon' : 'sun'} size={17} /></button><SoundControls mobile enabled={soundEnabled} volume={volume} onToggle={toggleSound} onVolumeChange={updateVolume} /><button className="mobile-action" onClick={() => setHelp(true)} aria-label="Help and shortcuts"><Icon name="help" size={17} /></button></div>
+          <div className="topbar-actions"><div className="local-badge"><span /> No account. Just you.</div><ThemeControls mobile appearance={appearance} caretStyle={caretStyle} typingFont={typingFont} favorites={favoriteThemes} dailyTheme={dailyTheme} favoritesOnly={favoritesOnly} activeTheme={activeTheme} dark={dark} systemDark={systemDark} onThemeChange={setTheme} onAppearanceChange={setAppearance} onCaretStyleChange={setCaretStyle} onTypingFontChange={setTypingFont} onFavoritesChange={setFavoriteThemes} onDailyThemeChange={setDailyTheme} onFavoritesOnlyChange={setFavoritesOnly} /><SoundControls mobile enabled={soundEnabled} volume={volume} onToggle={toggleSound} onVolumeChange={updateVolume} /><button className="mobile-action" onClick={() => setHelp(true)} aria-label="Help and shortcuts"><Icon name="help" size={17} /></button></div>
         </header>
         <div className="main-content">
           {settingsError && <div className="error-banner" role="alert">{settingsError}<button onClick={() => setSettingsError('')} aria-label="Dismiss settings error"><Icon name="close" size={16} /></button></div>}
@@ -581,7 +632,7 @@ function App() {
                 </div> : <div className={`typing-area ${focused ? 'focused' : ''}`}>
                   <div className="typing-words" ref={textRef} aria-hidden="true">
                     {passage.split('').map((char, index) => <span key={index} ref={index === typed.length ? caretRef : undefined} className={`${index < typed.length ? char === typed[index] ? 'correct' : 'incorrect' : ''} ${index === typed.length ? 'current-character' : ''}`}>{char}</span>)}
-                    <span ref={animatedCaretRef} className="typing-caret"><span key={typed.length} /></span>
+                    <span ref={animatedCaretRef} className="typing-caret" data-style={caretStyle}><span key={caretStyle === 'line' ? 'line' : typed.length} /></span>
                   </div>
                   <textarea ref={inputRef} aria-label="Typing test input" value={typed} onChange={handleTyping} onFocus={() => { setFocused(true); void playTypingSound('prepare') }} onBlur={() => { setFocused(false); setLastKey(''); pressedKeys.current.clear() }} onPaste={event => { event.preventDefault(); setNotice('One keystroke at a time. Pasting is disabled for practice.') }} onDrop={event => event.preventDefault()} onKeyDown={handleTypingKeyDown} onKeyUp={event => { setLastKey(''); pressedKeys.current.delete(event.code || event.key) }} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} aria-describedby="typing-instructions" />
                 </div>}
@@ -643,6 +694,112 @@ function App() {
         <div className="dialog-content"><button className="dialog-close" onClick={closeHelp} aria-label="Close help"><Icon name="close" /></button><span className="card-icon"><Icon name="keyboard" size={25} /></span><h2 id="help-title">A little help finding your flow.</h2><p>Choose a timed test, a word count, or a quote. Click the text and type what you see. Use Backspace to correct mistakes.</p><dl><div><dt>Restart your test</dt><dd><kbd>esc</kbd></dd></div><div><dt>Move between controls</dt><dd><kbd>tab</kbd></dd></div><div><dt>Start the timer</dt><dd>Type the first character</dd></div></dl><p className="help-note">WPM is correct characters divided by five, per minute. Accuracy includes corrected mistakes. Tests keep running if you leave the practice view. History stays in this browser only; there is no backend or account.</p><button className="primary-button" onClick={closeHelp}>Got it <Icon name="check" size={16} /></button></div>
       </dialog>
     </div>
+  )
+}
+
+function ThemeControls({ appearance, caretStyle, typingFont, favorites, dailyTheme, favoritesOnly, activeTheme, dark, systemDark,
+  onThemeChange, onAppearanceChange, onCaretStyleChange, onTypingFontChange, onFavoritesChange, onDailyThemeChange, onFavoritesOnlyChange, mobile = false,
+}: {
+  appearance: Appearance
+  caretStyle: CaretStyle
+  typingFont: TypingFont
+  favorites: ThemeId[]
+  dailyTheme: boolean
+  favoritesOnly: boolean
+  activeTheme: ThemeId
+  dark: boolean
+  systemDark: boolean
+  onThemeChange: (value: ThemeId) => void
+  onAppearanceChange: (value: Appearance) => void
+  onCaretStyleChange: (value: CaretStyle) => void
+  onTypingFontChange: (value: TypingFont) => void
+  onFavoritesChange: (value: ThemeId[]) => void
+  onDailyThemeChange: (value: boolean) => void
+  onFavoritesOnlyChange: (value: boolean) => void
+  mobile?: boolean
+}) {
+  const groupedThemes = [...new Set((favoritesOnly ? THEMES.filter(item => favorites.includes(item.id)) : THEMES).map(item => item.group))]
+  const detailsRef = useRef<HTMLDetailsElement>(null)
+
+  useEffect(() => {
+    const dismissOnOutsideClick = (event: MouseEvent) => {
+      const details = detailsRef.current
+      if (details?.open && event.target instanceof Node && !details.contains(event.target)) {
+        details.open = false
+      }
+    }
+    document.addEventListener('click', dismissOnOutsideClick, true)
+    return () => document.removeEventListener('click', dismissOnOutsideClick, true)
+  }, [])
+
+  function closeThemes() {
+    const details = detailsRef.current
+    details?.querySelector('summary')?.focus()
+    if (details) details.open = false
+  }
+
+  return (
+    <details ref={detailsRef} className={`theme-settings ${mobile ? 'mobile-theme-settings' : ''}`}
+      onBlur={event => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+          event.currentTarget.open = false
+        }
+      }}
+      onKeyDown={event => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          closeThemes()
+        }
+      }}>
+      <summary aria-label="Theme and display settings" title="Theme and display settings"><span aria-hidden="true">◉</span>{!mobile && <span>Theme & display</span>}</summary>
+      <div className="theme-popover" role="group" aria-label="Theme and display settings">
+        <div className="theme-panel-heading">
+          <div><strong>Make it yours</strong><span>Changes apply across the whole app.</span></div>
+          <button type="button" className="theme-close" aria-label="Close theme settings" onClick={closeThemes}><Icon name="close" size={18} /></button>
+        </div>
+        <div className="theme-control-block">
+          <span className="theme-control-label">Appearance</span>
+          <div className="appearance-options" role="group" aria-label="Appearance">
+            {(['light', 'dark', 'system'] as const).map(item => <button key={item} type="button" className={appearance === item ? 'selected' : ''} aria-pressed={appearance === item} onClick={() => onAppearanceChange(item)}>{item === 'system' ? 'System' : item[0].toUpperCase() + item.slice(1)}</button>)}
+          </div>
+          {appearance === 'system' && <span className="theme-system-note">Following your device: {systemDark ? 'Dark' : 'Light'}.</span>}
+        </div>
+        <div className="theme-list-heading">
+          <span className="theme-control-label">Themes <small>{dailyTheme ? `Today: ${THEME_BY_ID.get(activeTheme)?.name}` : ''}</small></span>
+          <button type="button" className={`favorite-filter ${favoritesOnly ? 'selected' : ''}`} aria-pressed={favoritesOnly} onClick={() => onFavoritesOnlyChange(!favoritesOnly)}>★ Favorites</button>
+        </div>
+        {groupedThemes.length ? <div className="theme-list">
+          {groupedThemes.map(group => <section className="theme-group" key={group} aria-label={group}>
+            <h3>{group}</h3>
+            <div className="theme-grid">
+              {(favoritesOnly ? THEMES.filter(item => item.group === group && favorites.includes(item.id)) : THEMES.filter(item => item.group === group)).map(item => {
+                const previewStyle = getThemeStyle(item.id, dark)
+                return <article className={`theme-option ${activeTheme === item.id ? 'chosen' : ''}`} key={item.id} style={previewStyle}>
+                  <button type="button" className="theme-choice" aria-label={`Use ${item.name} theme`} aria-pressed={activeTheme === item.id} onClick={() => { onThemeChange(item.id); onDailyThemeChange(false) }}>
+                    <span className="theme-swatch" aria-hidden="true"><i /><b /></span>
+                    <span className="theme-choice-copy"><strong>{item.name}{item.id === 'classic' ? ' · Default' : ''}</strong><small>{item.description}</small></span>
+                    {activeTheme === item.id && <span className="theme-check" aria-label="Selected">✓</span>}
+                  </button>
+                  <button type="button" className={`theme-favorite ${favorites.includes(item.id) ? 'favorited' : ''}`} aria-label={`${favorites.includes(item.id) ? 'Remove' : 'Add'} ${item.name} ${favorites.includes(item.id) ? 'from' : 'to'} favorites`} aria-pressed={favorites.includes(item.id)} onClick={() => onFavoritesChange(favorites.includes(item.id) ? favorites.filter(id => id !== item.id) : [...favorites, item.id])}>{favorites.includes(item.id) ? '★' : '☆'}</button>
+                </article>
+              })}
+            </div>
+          </section>)}
+        </div> : <p className="no-favorites">No favorites yet. Tap the star on a theme to save it here.</p>}
+        <div className="theme-extra-controls">
+          <label className="daily-theme-toggle"><input type="checkbox" checked={dailyTheme} onChange={event => onDailyThemeChange(event.currentTarget.checked)} /><span><strong>Theme of the day</strong><small>Explore a different palette each day.</small></span></label>
+          <label className="theme-select"><span>Typing font</span><select value={typingFont} onChange={event => {
+            const selected = TYPING_FONTS.find(font => font.id === event.currentTarget.value)
+            if (selected) onTypingFontChange(selected.id)
+          }}>{TYPING_FONTS.map(font => <option key={font.id} value={font.id}>{font.name}</option>)}</select></label>
+          <label className="theme-select"><span>Caret style</span><select value={caretStyle} onChange={event => {
+            const selected = event.currentTarget.value
+            if (selected === 'line' || selected === 'block' || selected === 'underline') onCaretStyleChange(selected)
+          }}><option value="line">Line</option><option value="block">Block</option><option value="underline">Underline</option></select></label>
+        </div>
+      </div>
+    </details>
   )
 }
 

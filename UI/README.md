@@ -26,8 +26,9 @@ npm run preview
 - Timed tests (15, 30, 60, or 120 seconds), word-count tests, and quotes.
 - Optional punctuation and numbers for time/word modes.
 - Live WPM, accuracy, caret tracking, visual keyboard, and test results.
-- Smooth caret movement while typing and backspacing, including line wraps.
-  The caret realigns on resize/font load and respects reduced-motion preferences.
+- The line caret glides Monkeytype-style (100 ms, near-linear ease-in-out) between
+  characters, on backspace, and across line wraps, and only blinks when you pause typing.
+  The caret realigns on resize or font changes and respects reduced-motion preferences.
 - Practice history and personal best stored locally in the browser (last 100 tests).
 - Results include a session speed chart, mistyped/correct character counts,
   comparison with up to 10 previous matching tests, and an accuracy-focused next step.
@@ -36,9 +37,20 @@ npm run preview
 - Progress includes speed and accuracy charts for up to 20 recent matching tests,
   plus personal bests grouped by mode, duration/word count, punctuation, and numbers.
   Quotes are compared only when their text matches exactly.
-- Theme, mode, duration, word count, punctuation, and number preferences are saved
-  locally and restored on reload. Storage errors are displayed explicitly.
-- Responsive layouts, light/dark appearance, typing guide, and keyboard-accessible controls.
+- Nineteen full-app color themes with independent Light/Dark/System appearance,
+  live theme previews, favorites, and an optional deterministic daily theme.
+  Classic Light is the default. Themes: Classic, Matcha, Ocean, Latte, Paper,
+  Autumn, Midnight, Nord, Slate, Lavender, Rosewood, Sakura, Sunset, Neon,
+  Dracula, Solarized, Monochrome, High Contrast, and Color-safe.
+  Close the theme picker with its X button, Escape, or a click outside.
+- Typing font (Roboto Mono, JetBrains Mono, or Soft Serif) and caret style
+  (line, block, or underline) can be personalized. Color-safe errors use both
+  orange and an underline rather than relying on color alone.
+- Theme, appearance, font, caret, favorites, mode, duration, word count,
+  punctuation, and number preferences are saved locally and restored on reload.
+  Existing saved dark-mode preferences migrate to the matching appearance.
+  Storage errors are displayed explicitly.
+- Responsive layouts, typing guide, and keyboard-accessible controls.
 - Escape restarts the practice test; Tab moves between controls.
 - The typing area focuses automatically when practice opens or test options change.
   Start typing at the blinking caret; the timer waits for your first keystroke.
@@ -74,8 +86,9 @@ Changing test options starts a fresh test.
 
 There are no backend calls, authentication, or server-side persistence. `../BE`
 is intentionally empty for future backend work. Browser history is device- and
-browser-specific and is removed when site storage is cleared. Summaries and records
-cover the retained 100 tests, not lifetime activity. Older saved results remain
+browser-specific and is removed when site storage is cleared. Theme and appearance
+preferences are browser-specific as well. Summaries and records cover the retained
+100 tests, not lifetime activity. Older saved results remain
 visible, but results without configuration metadata are excluded from grouped
 records and comparisons because their original options are unknown.
 Google Fonts is optional; system fallback fonts work offline.

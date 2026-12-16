@@ -11,7 +11,12 @@ export type Settings = {
   wordCount: number
   punctuation: boolean
   numbers: boolean
-  dark: boolean
+  theme: ThemeId
+  appearance: Appearance
+  caretStyle: CaretStyle
+  typingFont: TypingFont
+  favoriteThemes: ThemeId[]
+  dailyTheme: boolean
 }
 export type Result = {
   id: string
@@ -24,7 +29,9 @@ export type Result = {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  mode: 'time', duration: 30, wordCount: 25, punctuation: false, numbers: false, dark: false,
+  mode: 'time', duration: 30, wordCount: 25, punctuation: false, numbers: false,
+  theme: 'classic', appearance: 'light', caretStyle: 'line', typingFont: 'roboto-mono',
+  favoriteThemes: [], dailyTheme: false,
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -50,11 +57,26 @@ export function parseSettings(raw: string | null): Settings {
   if (!isRecord(value) || !isMode(value.mode) ||
     typeof value.duration !== 'number' || ![15, 30, 60, 120].includes(value.duration) ||
     typeof value.wordCount !== 'number' || ![10, 25, 50, 100].includes(value.wordCount) ||
-    typeof value.punctuation !== 'boolean' || typeof value.numbers !== 'boolean' ||
-    typeof value.dark !== 'boolean') throw new Error('Invalid saved practice settings.')
+    typeof value.punctuation !== 'boolean' || typeof value.numbers !== 'boolean') {
+    throw new Error('Invalid saved practice settings.')
+  }
+  const legacyDark = value.dark
+  const appearance = value.appearance ?? (legacyDark === true ? 'dark' : legacyDark === false ? 'light' : undefined)
+  const theme = value.theme ?? 'classic'
+  const caretStyle = value.caretStyle ?? 'line'
+  const typingFont = value.typingFont ?? 'roboto-mono'
+  const favoriteThemes = value.favoriteThemes ?? []
+  const dailyTheme = value.dailyTheme ?? false
+  if ((appearance !== 'light' && appearance !== 'dark' && appearance !== 'system') ||
+    !isThemeId(theme) || !isCaretStyle(caretStyle) || !isTypingFont(typingFont) ||
+    !Array.isArray(favoriteThemes) || !favoriteThemes.every(isThemeId) ||
+    typeof dailyTheme !== 'boolean' || (legacyDark !== undefined && typeof legacyDark !== 'boolean')) {
+    throw new Error('Invalid saved appearance settings.')
+  }
   return {
     mode: value.mode, duration: value.duration, wordCount: value.wordCount,
-    punctuation: value.punctuation, numbers: value.numbers, dark: value.dark,
+    punctuation: value.punctuation, numbers: value.numbers, theme, appearance,
+    caretStyle, typingFont, favoriteThemes: [...new Set(favoriteThemes)], dailyTheme,
   }
 }
 
@@ -101,3 +123,6 @@ export function personalBests(history: Result[]): Result[] {
   }
   return [...groups.values()]
 }
+import { isCaretStyle, isThemeId, isTypingFont } from './themes.js'
+import type { Appearance, CaretStyle, ThemeId, TypingFont } from './themes.js'
+
