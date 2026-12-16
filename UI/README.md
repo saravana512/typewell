@@ -17,6 +17,7 @@ Open the local URL printed by Vite.
 ```sh
 npm run build  # Type-check and create the production build in dist/
 npm run lint   # Run ESLint
+npm test       # Test settings validation and history comparisons (Node test runner)
 npm run preview
 ```
 
@@ -28,6 +29,15 @@ npm run preview
 - Smooth caret movement while typing and backspacing, including line wraps.
   The caret realigns on resize/font load and respects reduced-motion preferences.
 - Practice history and personal best stored locally in the browser (last 100 tests).
+- Results include a session speed chart, mistyped/correct character counts,
+  comparison with up to 10 previous matching tests, and an accuracy-focused next step.
+  Start a new test, retry the same text, or open progress directly from results.
+  The session chart samples cumulative WPM approximately once per second and at completion.
+- Progress includes speed and accuracy charts for up to 20 recent matching tests,
+  plus personal bests grouped by mode, duration/word count, punctuation, and numbers.
+  Quotes are compared only when their text matches exactly.
+- Theme, mode, duration, word count, punctuation, and number preferences are saved
+  locally and restored on reload. Storage errors are displayed explicitly.
 - Responsive layouts, light/dark appearance, typing guide, and keyboard-accessible controls.
 - Escape restarts the practice test; Tab moves between controls.
 - The typing area focuses automatically when practice opens or test options change.
@@ -64,5 +74,8 @@ Changing test options starts a fresh test.
 
 There are no backend calls, authentication, or server-side persistence. `../BE`
 is intentionally empty for future backend work. Browser history is device- and
-browser-specific and is removed when site storage is cleared. Appearance is
-session-only. Google Fonts is optional; system fallback fonts work offline.
+browser-specific and is removed when site storage is cleared. Summaries and records
+cover the retained 100 tests, not lifetime activity. Older saved results remain
+visible, but results without configuration metadata are excluded from grouped
+records and comparisons because their original options are unknown.
+Google Fonts is optional; system fallback fonts work offline.

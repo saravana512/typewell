@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ChangeEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
+import ProgressChart from './ProgressChart'
+import type { ChartPoint } from './ProgressChart'
+import { comparableResults, configKey, configLabel, DEFAULT_SETTINGS, parseHistory, parseSettings, personalBests } from './practice'
+import type { Mode, Result, TestConfig } from './practice'
 import './App.css'
 
 type IconName = 'keyboard' | 'chart' | 'book' | 'arrow' | 'sun' | 'moon' | 'help' | 'reset' | 'clock' | 'zap' | 'target' | 'award' | 'chevron' | 'close' | 'check' | 'volume' | 'muted'
-type Mode = 'time' | 'words' | 'quote'
 type Page = 'practice' | 'progress' | 'guide'
-type Result = { id: string; date: string; wpm: number; accuracy: number; seconds: number; mode: Mode }
 type Status = 'ready' | 'running' | 'finished'
 
 const STORAGE_KEY = 'typewell.history.v1'
 const SOUND_STORAGE_KEY = 'typewell.typing-sound.v1'
 const VOLUME_STORAGE_KEY = 'typewell.typing-volume.v1'
+const SETTINGS_STORAGE_KEY = 'typewell.settings.v1'
 const WORDS = 'the quiet morning brings a little light into every corner of the room take your time and find a rhythm let each word flow from your mind to your hands small steps lead to great things when you show up every day keep going and enjoy the journey there is beauty in the simple act of making something new a warm cup of coffee sits beside an open book while soft rain falls outside our world is full of stories waiting to be told stay curious dream often and make space for what matters most'.split(' ')
 const QUOTES = [
   'Almost everything will work again if you unplug it for a few minutes, including you.',
@@ -57,37 +60,34 @@ function makePassage(mode: Mode, count: number, punctuation: boolean, numbers: b
   }).join(' ')
 }
 
-function readHistory(): Result[] {
-  const value: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')
-  if (!Array.isArray(value) || !value.every((item: unknown) => {
-    if (typeof item !== 'object' || item === null) return false
-    const r = item as Record<string, unknown>
-    return typeof r.id === 'string' && typeof r.date === 'string' && Number.isFinite(Date.parse(r.date)) &&
-      typeof r.wpm === 'number' && Number.isFinite(r.wpm) && r.wpm >= 0 &&
-      typeof r.accuracy === 'number' && r.accuracy >= 0 && r.accuracy <= 100 &&
-      typeof r.seconds === 'number' && Number.isFinite(r.seconds) && r.seconds > 0 &&
-      ['time', 'words', 'quote'].includes(String(r.mode))
-  })) throw new Error('Invalid saved practice history.')
-  return value as Result[]
-}
-
 function App() {
+  const [restored] = useState(() => {
+    try { return { settings: parseSettings(localStorage.getItem(SETTINGS_STORAGE_KEY)), error: '' } }
+    catch (cause) {
+      console.error('Could not load practice settings:', cause)
+      return { settings: DEFAULT_SETTINGS, error: 'Your saved practice settings could not be loaded. Default settings are in use.' }
+    }
+  })
   const [page, setPage] = useState<Page>('practice')
-  const [mode, setMode] = useState<Mode>('time')
-  const [duration, setDuration] = useState(30)
-  const [wordCount, setWordCount] = useState(25)
-  const [punctuation, setPunctuation] = useState(false)
-  const [numbers, setNumbers] = useState(false)
-  const [passage, setPassage] = useState(() => makePassage('time', 25, false, false))
+  const [mode, setMode] = useState<Mode>(restored.settings.mode)
+  const [duration, setDuration] = useState(restored.settings.duration)
+  const [wordCount, setWordCount] = useState(restored.settings.wordCount)
+  const [punctuation, setPunctuation] = useState(restored.settings.punctuation)
+  const [numbers, setNumbers] = useState(restored.settings.numbers)
+  const [passage, setPassage] = useState(() => makePassage(restored.settings.mode, restored.settings.wordCount, restored.settings.punctuation, restored.settings.numbers))
   const [typed, setTyped] = useState('')
   const [status, setStatus] = useState<Status>('ready')
   const [elapsed, setElapsed] = useState(0)
   const [attempts, setAttempts] = useState({ total: 0, errors: 0 })
   const [history, setHistory] = useState<Result[]>([])
+  const [finishedResult, setFinishedResult] = useState<Result | null>(null)
+  const [speedPoints, setSpeedPoints] = useState<ChartPoint[]>([])
+  const [progressFilter, setProgressFilter] = useState('')
   const [error, setError] = useState('')
+  const [settingsError, setSettingsError] = useState(restored.error)
   const [notice, setNotice] = useState('')
   const [focused, setFocused] = useState(false)
-  const [dark, setDark] = useState(false)
+  const [dark, setDark] = useState(restored.settings.dark)
   const [help, setHelp] = useState(false)
   const [lastKey, setLastKey] = useState('')
   const [soundEnabled, setSoundEnabled] = useState(true)
@@ -109,6 +109,20 @@ function App() {
   const saved = useRef(false)
   const helpButtonRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const settingsSnapshot = useRef(JSON.stringify(restored.settings))
+
+  useEffect(() => {
+    const value = JSON.stringify({ mode, duration, wordCount, punctuation, numbers, dark })
+    if (value === settingsSnapshot.current) return
+    settingsSnapshot.current = value
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, value)
+      setSettingsError('')
+    } catch (cause) {
+      console.error('Could not save practice settings:', cause)
+      setSettingsError('Your practice settings could not be saved. They will only apply until you reload.')
+    }
+  }, [mode, duration, wordCount, punctuation, numbers, dark])
 
   useEffect(() => {
     mounted.current = true
@@ -150,7 +164,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    try { setHistory(readHistory()) }
+    try { setHistory(parseHistory(localStorage.getItem(STORAGE_KEY))) }
     catch (cause) {
       console.error('Could not load practice history:', cause)
       setError('Your saved history could not be loaded. New results may not be saved until browser storage is available.')
@@ -160,19 +174,36 @@ function App() {
   const correct = [...typed].reduce((count, char, index) => count + Number(char === passage[index]), 0)
   const wpm = elapsed > 0 ? Math.round((correct / 5) / (elapsed / 60)) : 0
   const accuracy = attempts.total ? Math.round(((attempts.total - attempts.errors) / attempts.total) * 100) : 100
-  const best = Math.max(0, ...history.map(result => result.wpm))
+  const config: TestConfig = {
+    mode, target: mode === 'time' ? duration : mode === 'words' ? wordCount : passage,
+    punctuation: mode !== 'quote' && punctuation, numbers: mode !== 'quote' && numbers,
+  }
+  const matchingHistory = comparableResults(history, config)
+  const best = Math.max(0, ...matchingHistory.map(result => result.wpm))
+  const records = personalBests(history)
+  const selectedConfig = records.find(result => result.config && configKey(result.config) === progressFilter)?.config ?? records[0]?.config
+  const filteredHistory = selectedConfig ? comparableResults(history, selectedConfig) : []
+  const trendHistory = [...filteredHistory].reverse().slice(-20)
+  const previousResults = finishedResult?.config
+    ? comparableResults(history, finishedResult.config).filter(result => result.id !== finishedResult.id).slice(0, 10)
+    : []
+  const previousAverage = previousResults.length
+    ? Math.round(previousResults.reduce((sum, result) => sum + result.wpm, 0) / previousResults.length) : null
+  const improvement = previousAverage === null ? null : wpm - previousAverage
   const completedWords = typed.length === passage.length ? passage.split(' ').length : typed.split(' ').length - 1
 
-  const restart = useCallback((focus = true) => {
+  const restart = useCallback((focus = true, samePassage = false) => {
     setTyped('')
     setElapsed(0)
     setAttempts({ total: 0, errors: 0 })
     setStatus('ready')
     setLastKey('')
     setNotice('')
+    setFinishedResult(null)
+    setSpeedPoints([])
     startedAt.current = null
     saved.current = false
-    setPassage(makePassage(mode, wordCount, punctuation, numbers))
+    if (!samePassage) setPassage(makePassage(mode, wordCount, punctuation, numbers))
     if (textRef.current) textRef.current.scrollTop = 0
     if (focus) requestAnimationFrame(() => inputRef.current?.focus())
   }, [mode, wordCount, punctuation, numbers])
@@ -197,17 +228,36 @@ function App() {
   }, [status, duration, mode])
 
   useEffect(() => {
+    if (status === 'ready') return
+    const second = status === 'finished' ? elapsed : Math.floor(elapsed)
+    if (second <= 0) return
+    setSpeedPoints(previous => {
+      const last = previous[previous.length - 1]
+      if (last && last.x >= second) return previous
+      return [...previous, { x: second, y: wpm, label: `${second.toFixed(1)} seconds` }]
+    })
+  }, [elapsed, status, wpm])
+
+  useEffect(() => {
     if (status !== 'finished' || saved.current) return
     saved.current = true
-    const result: Result = { id: crypto.randomUUID(), date: new Date().toISOString(), wpm, accuracy, seconds: Math.max(elapsed, 0.1), mode }
+    const result: Result = {
+      id: crypto.randomUUID(), date: new Date().toISOString(), wpm, accuracy, seconds: Math.max(elapsed, 0.1), mode,
+      config: {
+        mode, target: mode === 'time' ? duration : mode === 'words' ? wordCount : passage,
+        punctuation: mode !== 'quote' && punctuation, numbers: mode !== 'quote' && numbers,
+      },
+    }
     const next = [result, ...history].slice(0, 100)
+    setFinishedResult(result)
+    if (result.config) setProgressFilter(configKey(result.config))
     setHistory(next)
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)) }
     catch (cause) {
       console.error('Could not save practice result:', cause)
       setError('This result could not be saved to your browser. You can still keep practicing.')
     }
-  }, [status, wpm, accuracy, elapsed, mode, history])
+  }, [status, wpm, accuracy, elapsed, mode, history, duration, wordCount, passage, punctuation, numbers])
 
   useEffect(() => {
     const shortcuts = (event: KeyboardEvent) => {
@@ -477,6 +527,7 @@ function App() {
           <div className="topbar-actions"><div className="local-badge"><span /> No account. Just you.</div><button className="mobile-action" onClick={() => setDark(!dark)} aria-label={dark ? 'Switch to light appearance' : 'Switch to dark appearance'}><Icon name={dark ? 'moon' : 'sun'} size={17} /></button><SoundControls mobile enabled={soundEnabled} volume={volume} onToggle={toggleSound} onVolumeChange={updateVolume} /><button className="mobile-action" onClick={() => setHelp(true)} aria-label="Help and shortcuts"><Icon name="help" size={17} /></button></div>
         </header>
         <div className="main-content">
+          {settingsError && <div className="error-banner" role="alert">{settingsError}<button onClick={() => setSettingsError('')} aria-label="Dismiss settings error"><Icon name="close" size={16} /></button></div>}
           {error && <div className="error-banner" role="alert">{error}<button onClick={() => setError('')} aria-label="Dismiss error"><Icon name="close" size={16} /></button></div>}
           {soundNotice && <div className="sound-notice"><Icon name="volume" size={18} /><p role="status"><strong>Typing sound is on by default.</strong> Adjust the volume or mute it using the speaker beside the appearance setting. Audio starts when you type.</p><button onClick={() => setSoundNotice(false)} aria-label="Dismiss sound notification"><Icon name="close" size={16} /></button></div>}
           {soundError && <p className="sound-error" role="alert">{soundError}</p>}
@@ -513,9 +564,20 @@ function App() {
 
                 {status === 'finished' ? <div className="results" role="status">
                   <span className="result-icon"><Icon name="check" size={24} /></span>
-                  <h2>That's a little more progress.</h2><p>You showed up. That's what counts.</p>
+                  <h2>That's a little more progress.</h2>
+                  <p>{improvement === null ? 'Your first result with these settings. A fresh benchmark.' : `${improvement > 0 ? '+' : ''}${improvement} WPM vs your previous ${previousResults.length} comparable ${previousResults.length === 1 ? 'test' : 'tests'}.`}</p>
                   <div className="result-numbers"><div><strong>{wpm}</strong><span>words per minute</span></div><div><strong>{accuracy}<small>%</small></strong><span>accuracy</span></div><div><strong>{Math.round(elapsed)}<small>s</small></strong><span>time practiced</span></div></div>
-                  <button className="primary-button" onClick={() => restart()}>Try again <Icon name="arrow" size={17} /></button>
+                  <ProgressChart title="Your speed this session" points={speedPoints} unit="WPM" startLabel="Start" endLabel={`${elapsed.toFixed(1)}s`} />
+                  <div className="result-feedback">
+                    <span><strong>{attempts.errors}</strong> mistyped characters, including corrected mistakes</span>
+                    <span><strong>{correct}</strong> correct characters in your final text</span>
+                    <p>{accuracy >= 98 ? 'A steady, accurate session. Try a longer test to build endurance.' : 'For your next test, slow down a little and aim for 98% accuracy.'}</p>
+                  </div>
+                  <div className="result-actions">
+                    <button className="primary-button" onClick={() => restart()}>New test <Icon name="arrow" size={17} /></button>
+                    <button className="secondary-button" onClick={() => restart(true, true)}>Retry same text</button>
+                    <button className="secondary-button" onClick={() => setPage('progress')}>View progress</button>
+                  </div>
                 </div> : <div className={`typing-area ${focused ? 'focused' : ''}`}>
                   <div className="typing-words" ref={textRef} aria-hidden="true">
                     {passage.split('').map((char, index) => <span key={index} ref={index === typed.length ? caretRef : undefined} className={`${index < typed.length ? char === typed[index] ? 'correct' : 'incorrect' : ''} ${index === typed.length ? 'current-character' : ''}`}>{char}</span>)}
@@ -535,14 +597,32 @@ function App() {
 
             <section className="bottom-cards">
               <div className="tip-card"><span className="card-icon"><Icon name="sun" size={22} /></span><div><div className="card-eyebrow">A GENTLE REMINDER</div><h3>Slow is smooth. Smooth is fast.</h3><p>Focus on getting it right. Speed will find its way.</p></div></div>
-              <button className="personal-best" onClick={() => setPage('progress')}><span className="card-icon"><Icon name="award" size={22} /></span><div><div className="card-eyebrow">YOUR PERSONAL BEST</div><h3>{history.length ? <>{best} <span>words per minute</span></> : <>Your story starts here</>}</h3><p>{history.length ? `${history.length} practice ${history.length === 1 ? 'session' : 'sessions'} and counting` : 'Finish a test to set your first best.'}</p></div><Icon name="arrow" size={19} /></button>
+              <button className="personal-best" onClick={() => { setProgressFilter(configKey(config)); setPage('progress') }}><span className="card-icon"><Icon name="award" size={22} /></span><div><div className="card-eyebrow">BEST WITH THESE SETTINGS</div><h3>{matchingHistory.length ? <>{best} <span>words per minute</span></> : <>Your story starts here</>}</h3><p className="config-description">{configLabel(config)}</p></div><Icon name="arrow" size={19} /></button>
             </section>
           </>}
 
           {page === 'progress' && <>
-            <section className="page-heading"><div><div className="eyebrow"><span /> EVERY SESSION COUNTS</div><h1>Look how far you've come<span>.</span></h1><p>Your practice history, saved right here in this browser.</p></div></section>
-            <div className="summary-grid"><Summary icon="award" label="Personal best" value={best} unit="wpm" /><Summary icon="keyboard" label="Tests completed" value={history.length} unit="sessions" /><Summary icon="clock" label="Time well spent" value={Math.round(history.reduce((total, result) => total + result.seconds, 0) / 60)} unit="minutes" /></div>
-            <section className="history-card"><div className="section-title"><h2>Your recent sessions</h2><span>Last 100 tests · this device</span></div>{history.length ? <div className="table-scroll"><table><thead><tr><th>Date</th><th>Mode</th><th>Speed</th><th>Accuracy</th><th>Duration</th></tr></thead><tbody>{history.map(result => <tr key={result.id}><td>{new Date(result.date).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</td><td className="capitalize">{result.mode}</td><td><strong>{result.wpm}</strong> wpm</td><td>{result.accuracy}%</td><td>{Math.round(result.seconds)}s</td></tr>)}</tbody></table></div> : <div className="empty-state"><Icon name="chart" size={36} /><h3>A fresh start looks good on you.</h3><p>Complete your first typing test and watch your progress grow.</p><button className="primary-button" onClick={() => setPage('practice')}>Let's practice <Icon name="arrow" size={17} /></button></div>}</section>
+            <section className="page-heading"><div><div className="eyebrow"><span /> EVERY SESSION COUNTS</div><h1>Look how far you've come<span>.</span></h1><p>Your last 100 tests, saved right here in this browser. Totals cover retained history only.</p></div></section>
+            <div className="progress-controls">
+              <label htmlFor="progress-config">Compare matching tests</label>
+              <select id="progress-config" value={selectedConfig ? configKey(selectedConfig) : ''} onChange={event => setProgressFilter(event.target.value)} disabled={!records.length}>
+                {!records.length && <option value="">Complete a new test to start comparing</option>}
+                {records.map(result => result.config && <option key={configKey(result.config)} value={configKey(result.config)}>{configLabel(result.config)}</option>)}
+              </select>
+            </div>
+            <div className="summary-grid"><Summary icon="award" label="Best in selected group" value={Math.max(0, ...filteredHistory.map(result => result.wpm))} unit="wpm" /><Summary icon="keyboard" label="Saved tests" value={history.length} unit="sessions" /><Summary icon="clock" label="Saved practice time" value={Math.round(history.reduce((total, result) => total + result.seconds, 0) / 60)} unit="minutes" /></div>
+            <section className="progress-charts" aria-label="Trends for matching tests">
+              <ProgressChart title="Speed over time" points={trendHistory.map((result, index) => ({ x: index, y: result.wpm, label: new Date(result.date).toLocaleString() }))} unit="WPM" startLabel="Older" endLabel="Latest" />
+              <ProgressChart title="Accuracy over time" points={trendHistory.map((result, index) => ({ x: index, y: result.accuracy, label: new Date(result.date).toLocaleString() }))} unit="%" maximum={100} startLabel="Older" endLabel="Latest" />
+            </section>
+            <p className="progress-note">Trends show up to 20 recent tests with identical settings. Quotes are compared only with the same quote. Older results without settings stay in history but are excluded from comparisons.</p>
+            {!!records.length && <section className="history-card records-card">
+              <div className="section-title"><h2>Your personal bests</h2><span>One record per configuration · saved history</span></div>
+              <div className="table-scroll"><table><thead><tr><th>Test configuration</th><th>Speed</th><th>Accuracy</th></tr></thead><tbody>
+                {records.map(result => result.config && <tr key={configKey(result.config)}><td className="configuration-cell">{configLabel(result.config)}</td><td><strong>{result.wpm}</strong> wpm</td><td>{result.accuracy}%</td></tr>)}
+              </tbody></table></div>
+            </section>}
+            <section className="history-card"><div className="section-title"><h2>Your recent sessions</h2><span>Last 100 tests · this device</span></div>{history.length ? <div className="table-scroll"><table><thead><tr><th>Date</th><th>Configuration</th><th>Speed</th><th>Accuracy</th><th>Duration</th></tr></thead><tbody>{history.map(result => <tr key={result.id}><td>{new Date(result.date).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</td><td className="configuration-cell">{result.config ? configLabel(result.config) : `${result.mode} · original settings unavailable`}</td><td><strong>{result.wpm}</strong> wpm</td><td>{result.accuracy}%</td><td>{Math.round(result.seconds)}s</td></tr>)}</tbody></table></div> : <div className="empty-state"><Icon name="chart" size={36} /><h3>A fresh start looks good on you.</h3><p>Complete your first typing test and watch your progress grow.</p><button className="primary-button" onClick={() => setPage('practice')}>Let's practice <Icon name="arrow" size={17} /></button></div>}</section>
           </>}
 
           {page === 'guide' && <>
