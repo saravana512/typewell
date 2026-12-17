@@ -1,0 +1,23 @@
+.shared-keyboard-section { margin: 24px 0; }
+.key.next-key { background: color-mix(in srgb, var(--finger-color, var(--green)) 22%, var(--panel)); border-color: var(--finger-color, var(--green)); color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--finger-color, var(--green)) 18%, transparent); }
+.key.home-pulse { animation: home-pulse 1.1s ease-in-out infinite; }
+.key.reach-origin { position: relative; }
+.reach-origin { position: absolute; z-index: 1; bottom: calc(100% + 4px); left: 50%; color: var(--green); font-size: 15px; }
+.finger-colored .key:not(.next-key) { background: color-mix(in srgb, var(--finger-color) 12%, var(--key)); border-color: color-mix(in srgb, var(--finger-color) 35%, var(--key-border)); }
+.keyboard[data-expanded="true"] { gap: 5px; }
+.keyboard[data-expanded="true"] .key { width: clamp(24px, 3.2vw, 36px); }
+.keyboard[data-expanded="true"] .row-1 { padding-left: 9px; }
+.keyboard[data-expanded="true"] .row-2 { padding-left: 18px; }
+.keyboard[data-expanded="true"] .space-key { width: 176px; }
+.keyboard[data-expanded="true"] .modifier-row { justify-content: space-between; }
+.modifier-key { width: 90px !important; height: 24px !important; font-family: 'DM Sans', sans-serif !important; font-size: 9px !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+@keyframes home-pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--green) 18%, transparent); } }
+
+@media (max-width: 600px) {
+  .shared-keyboard-section { overflow-x: auto; align-items: flex-start; padding: 8px 0; }
+  .shared-keyboard-section .keyboard { margin: auto; }
+  .keyboard[data-expanded="true"] .key { width: 25px; height: 27px; font-size: 10px; }
+  .keyboard[data-expanded="true"] .space-key { width: 145px; }
+  .keyboard[data-expanded="true"] .modifier-key { width: 75px !important; }
+}

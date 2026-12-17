@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { comparableResults, configKey, DEFAULT_SETTINGS, parseHistory, parseSettings, personalBests } from '../.test-build/practice.js'
-import { dailyThemeId, THEME_IDS, THEMES } from '../.test-build/themes.js'
+import { DEFAULT_SETTINGS, parseSettings } from '../.test-build/app/settings.js'
+import { dailyThemeId, THEME_IDS, THEMES } from '../.test-build/features/display/themes.js'
+import { configKey } from '../.test-build/features/practice/testConfig.js'
+import { comparableResults, parseHistory, personalBests } from '../.test-build/features/progress/history.js'
+import { LESSONS, introducedKeys, lessonText } from '../.test-build/features/learn/curriculum.js'
+import { allMappedKeys, fingerForKey, physicalKey } from '../.test-build/features/learn/fingers.js'
+import {
+  EMPTY_LESSON_PROGRESS, parseLessonProgress, saveLessonResult, weakKeys,
+} from '../.test-build/features/learn/lessonProgress.js'
 
 const config = { mode: 'time', target: 30, punctuation: false, numbers: false }
 const result = (id, settings = config, wpm = 60, accuracy = 98) => ({
@@ -125,4 +132,43 @@ test('appearance settings reject unknown themes, favorites, fonts, and caret sty
     { theme: 'made-up' }, { favoriteThemes: ['made-up'] }, { typingFont: 'comic-sans' }, { caretStyle: 'dot' },
     { appearance: 'automatic' }, { dailyTheme: 'yes' },
   ]) assert.throws(() => parseSettings(JSON.stringify({ ...base, ...change })))
+})
+
+test('every lesson only practices physical keys introduced by that lesson or earlier', () => {
+  assert.equal(LESSONS.length, 36)
+  assert.doesNotThrow(() => introducedKeys())
+  for (const lesson of LESSONS) {
+    for (const key of lesson.newKeys) assert.ok(fingerForKey(key), `${lesson.id}: ${key}`)
+    for (const text of lessonText(lesson)) {
+      for (const character of text) assert.ok(fingerForKey(physicalKey(character)), `${lesson.id}: ${character}`)
+    }
+  }
+})
+
+test('every physical key has a finger assignment', () => {
+  for (const key of allMappedKeys()) assert.ok(fingerForKey(key), key)
+  assert.equal(fingerForKey('F').label, 'Left index finger')
+  assert.equal(fingerForKey(' ').label, 'Thumb')
+  assert.equal(fingerForKey('ShiftRight').label, 'Right pinky')
+})
+
+test('lesson progress round-trips and keeps the best accuracy and weak keys', () => {
+  const completed = saveLessonResult(EMPTY_LESSON_PROGRESS, 'home-fj', 98, ['f', 'j', 'f'])
+  const parsed = parseLessonProgress(JSON.stringify(completed))
+  assert.deepEqual(parsed, completed)
+  assert.equal(parsed.completed['home-fj'].stars, 2)
+  assert.deepEqual(parsed.completed['home-fj'].missedKeys, ['f', 'j'])
+  assert.deepEqual(weakKeys(parsed), ['f', 'j'])
+  assert.equal(parseLessonProgress(null).lastLessonId, LESSONS[0].id)
+})
+
+test('lesson progress rejects malformed records and incomplete results', () => {
+  for (const raw of [
+    '{',
+    'null',
+    JSON.stringify({ completed: {}, lastLessonId: 'made-up', unlockedThrough: 0 }),
+    JSON.stringify({ completed: { 'home-fj': { stars: 4, bestAccuracy: 100, completedAt: new Date().toISOString(), missedKeys: [] } }, lastLessonId: 'home-fj', unlockedThrough: 0 }),
+    JSON.stringify({ completed: { 'home-fj': { stars: 1, bestAccuracy: 98, completedAt: 'bad-date', missedKeys: ['?'] } }, lastLessonId: 'home-fj', unlockedThrough: 0 }),
+  ]) assert.throws(() => parseLessonProgress(raw))
+  assert.throws(() => saveLessonResult(EMPTY_LESSON_PROGRESS, 'home-fj', 94, []))
 })

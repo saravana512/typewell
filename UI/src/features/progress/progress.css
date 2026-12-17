@@ -1,0 +1,46 @@
+.progress-note { font-size: 12px; line-height: 1.8; color: var(--muted); }
+.progress-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; font-size: 13px; }
+.progress-controls select { min-width: 0; max-width: 100%; flex: 1; padding: 11px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--panel); font: inherit; }
+.progress-controls select:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.progress-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.progress-note { margin: 14px 0 24px; }
+.records-card { margin-bottom: 24px; }
+.configuration-cell { white-space: normal; min-width: 230px; max-width: 420px; overflow-wrap: anywhere; line-height: 1.7; }
+.summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 28px; }
+.summary-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 25px; }
+.summary-card p { color: var(--muted); font-size: 14px; margin-top: 20px; }
+.summary-card strong { font-family: 'Manrope', sans-serif; font-size: 30px; font-weight: 600; }
+.summary-card strong > span { font: 13px 'DM Sans', sans-serif; color: var(--muted); }
+.history-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.section-title { display: flex; justify-content: space-between; align-items: center; padding: 25px; gap: 12px; }
+.section-title h2 { font-size: 15px; font-weight: 500; margin: 0; }
+.section-title > span { color: var(--muted); font-size: 12px; }
+.table-scroll { overflow-x: auto; }
+.table-scroll table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; font-size: 14px; }
+.table-scroll td, .table-scroll th { padding: 18px 25px; border-top: 1px solid var(--line); }
+.table-scroll th { font-weight: 400; color: var(--muted); background: var(--bg); font-size: 12px; }
+.table-scroll td { color: var(--muted); }
+.table-scroll td strong { color: var(--green); }
+.capitalize { text-transform: capitalize; }
+.empty-state { text-align: center; padding: 65px 20px; }
+.empty-state > svg { color: var(--green); }
+.empty-state h3 { font-family: 'Manrope', sans-serif; font-size: 20px; font-weight: 500; }
+.empty-state p { font-size: 14px; color: var(--muted); margin-bottom: 25px; line-height: 1.8; }
+
+@media (max-width: 850px) {
+  .summary-card { padding: 20px; }
+}
+
+@media (max-width: 600px) {
+  .progress-charts { grid-template-columns: 1fr; gap: 12px; }
+  .progress-controls { align-items: stretch; flex-direction: column; }
+  .summary-grid { gap: 8px; }
+  .summary-card { padding: 13px 10px; }
+  .summary-card .card-icon { width: 30px; height: 30px; }
+  .summary-card p { font-size: 11px; margin: 15px 0 10px; }
+  .summary-card strong { display: block; font-size: 25px; }
+  .summary-card strong > span { display: block; font-size: 11px; margin-top: 3px; }
+  .section-title { padding: 20px 15px; align-items: flex-start; flex-direction: column; }
+  .section-title h2 { font-size: 13px; }
+  .table-scroll td, .table-scroll th { padding: 15px; font-size: 12px; }
+}

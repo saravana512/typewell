@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "test": "tsc src/practice.ts --outDir .test-build --target ES2022 --module ES2022 --moduleResolution bundler --strict --skipLibCheck && node --test tests/*.test.mjs",
+    "test": "tsc src/app/settings.ts src/features/progress/history.ts src/features/learn/fingers.ts src/features/learn/curriculum.ts src/features/learn/lessonProgress.ts --rootDir src --outDir .test-build --target ES2022 --module ES2022 --moduleResolution bundler --strict --skipLibCheck && node --test tests/*.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -21,6 +21,23 @@ npm test       # Test settings validation and history comparisons (Node test run
 npm run preview
 ```
 
+## Source layout
+
+| Directory | Owns |
+| --- | --- |
+| [`src/app`](src/app) | App shell, navigation, and persisted practice/display settings |
+| [`src/features/practice`](src/features/practice) | Test options, passage generation, session state, typing input and caret, and results |
+| [`src/features/progress`](src/features/progress) | Stored history, comparisons, personal bests, and the progress view |
+| [`src/features/display`](src/features/display) | Theme palettes, appearance settings, and the theme picker |
+| [`src/features/sound`](src/features/sound) | Audio playback, sound preferences, and volume controls |
+| [`src/features/guide`](src/features/guide) | The typing handbook content, page, and responsive styles |
+| [`src/features/learn`](src/features/learn) | Interactive touch-typing course, curriculum, finger guidance, and saved lesson progress |
+| [`src/shared`](src/shared) | Reusable UI (headings, icons, banners, charts) and global styles |
+
+Keep feature-specific styles and logic with the feature. The app owns the active
+session so switching pages does not interrupt the timer. Shared display
+preferences and audio controls are reused in the desktop sidebar and mobile top bar.
+
 ## Features
 
 - Timed tests (15, 30, 60, or 120 seconds), word-count tests, and quotes.
@@ -50,7 +67,17 @@ npm run preview
   punctuation, and number preferences are saved locally and restored on reload.
   Existing saved dark-mode preferences migrate to the matching appearance.
   Storage errors are displayed explicitly.
-- Responsive layouts, typing guide, and keyboard-accessible controls.
+- Responsive layouts, a practical typing handbook with links into relevant lessons, and keyboard-accessible controls.
+- A 36-lesson touch-typing course across seven units, from posture and home row
+  through numbers, symbols, and fluency. Lessons teach finger placement and
+  reach-and-return movements with a color-coded keyboard, hand guide, opposite
+  Shift reminders, stop-on-error drills, accuracy-based stars, retryable missed
+  keys, a daily weak-key warm-up, and locally saved progress.
+- Getting Ready opens with single-screen setup lessons: replay the hand placement
+  animation, then try finding the F and J bumps with live key feedback.
+- Course lessons have no timer and unlock in order; learners can explicitly skip
+  ahead. A "Don't look" option hides the keyboard, and a gentle stretch reminder
+  appears after ten minutes in the course.
 - Escape restarts the practice test; Tab moves between controls.
 - The typing area focuses automatically when practice opens or test options change.
   Start typing at the blinking caret; the timer waits for your first keystroke.

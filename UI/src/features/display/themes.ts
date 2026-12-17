@@ -9,6 +9,15 @@ export type Appearance = 'light' | 'dark' | 'system'
 export type CaretStyle = 'line' | 'block' | 'underline'
 export type TypingFont = 'roboto-mono' | 'jetbrains-mono' | 'serif'
 
+export type DisplayOptions = {
+  theme: ThemeId
+  appearance: Appearance
+  caretStyle: CaretStyle
+  typingFont: TypingFont
+  favoriteThemes: ThemeId[]
+  dailyTheme: boolean
+}
+
 type ThemeColors = {
   bg: string
   panel: string

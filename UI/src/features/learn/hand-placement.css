@@ -1,0 +1,27 @@
+.placement-lesson { display: grid; gap: 18px; }
+.placement-copy h2 { margin: 0 0 8px; font: 650 19px 'Manrope', sans-serif; }
+.placement-copy p, .placement-check p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+.placement-copy p + p { margin-top: 6px; }
+.placement-demo { display: block; width: min(100%, 590px); margin: 0 auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.placement-board { fill: var(--sidebar); stroke: var(--line); }
+.placement-key rect { fill: var(--key); stroke: var(--key-border); }
+.placement-key text { fill: var(--ink); text-anchor: middle; font: 600 13px 'Manrope', sans-serif; }
+.placement-key path { stroke: var(--green); stroke-width: 2; stroke-linecap: round; }
+.placement-key.is-found rect { fill: var(--soft-green); stroke: var(--green); stroke-width: 2; }
+.placement-hand { animation: place-hands 1.45s cubic-bezier(.25, .65, .25, 1) both; }
+.placement-hand-left { --slide-x: -28px; }
+.placement-hand-right { --slide-x: 28px; animation-delay: .18s; }
+.placement-palm { fill: var(--soft-green); stroke: var(--green); stroke-width: 1.5; stroke-linejoin: round; }
+.placement-finger { fill: none; stroke-width: 14; stroke-linecap: round; }
+.placement-tip { fill: var(--panel); stroke: var(--ink); stroke-width: 1; }
+.placement-check { display: grid; justify-items: start; gap: 8px; }
+.placement-check .placement-feedback { color: var(--green); font-weight: 600; }
+.placement-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+.placement-actions button { display: inline-flex; align-items: center; gap: 8px; }
+@keyframes place-hands {
+  from { transform: translate(var(--slide-x), 35px); opacity: .2; }
+  to { transform: translate(0, 0); opacity: 1; }
+}
+@media (max-width: 600px) {
+  .placement-actions button { width: 100%; justify-content: center; }
+}

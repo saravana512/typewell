@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import './chart.css'
 
 export type ChartPoint = { x: number; y: number; label: string }
 
