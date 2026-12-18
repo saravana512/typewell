@@ -16,11 +16,15 @@ import { useTypingSound } from '../features/sound/useTypingSound'
 import { ErrorBanner } from '../shared/ErrorBanner'
 import { AppLayout } from './AppLayout'
 import type { Page } from './AppLayout'
+import { SiteTour } from './SiteTour'
 import { useSettings } from './useSettings'
+
+const SITE_TOUR_STORAGE_KEY = 'typewell.site-tour.v1'
 
 export default function App() {
   const [page, setPage] = useState<Page>('practice')
   const [helpOpen, setHelpOpen] = useState(false)
+  const [siteTourOpen, setSiteTourOpen] = useState(false)
   const [favoritesOnly, setFavoritesOnly] = useState(false)
   const [progressFilter, setProgressFilter] = useState('')
   const [lessonRequest, setLessonRequest] = useState<string | null>(null)
@@ -30,6 +34,25 @@ export default function App() {
   const { history, saveResult } = useHistory(setStorageError)
   const { progress: lessonProgress, update: updateLessonProgress } = useLessonProgress(setStorageError)
   const sound = useTypingSound(setStorageError)
+
+  useEffect(() => {
+    try {
+      setSiteTourOpen(localStorage.getItem(SITE_TOUR_STORAGE_KEY) !== 'completed')
+    } catch (cause) {
+      console.error('Could not restore the site tour preference:', cause)
+      setSiteTourOpen(true)
+    }
+  }, [])
+
+  function closeSiteTour() {
+    setSiteTourOpen(false)
+    try {
+      localStorage.setItem(SITE_TOUR_STORAGE_KEY, 'completed')
+    } catch (cause) {
+      console.error('Could not save the site tour preference:', cause)
+      setStorageError('Your tour preference could not be saved. The tour may appear again the next time you visit.')
+    }
+  }
 
   const recordTest = useCallback((result: Result) => {
     saveResult(result)
@@ -42,6 +65,7 @@ export default function App() {
 
   useEffect(() => {
     const shortcuts = (event: KeyboardEvent) => {
+      if (siteTourOpen || document.querySelector('.site-tour-layer')) return
       if (event.key === '?' && event.target !== inputRef.current) {
         event.preventDefault()
         setHelpOpen(true)
@@ -53,7 +77,7 @@ export default function App() {
     }
     window.addEventListener('keydown', shortcuts)
     return () => window.removeEventListener('keydown', shortcuts)
-  }, [inputRef, restart, helpOpen, page])
+  }, [inputRef, restart, helpOpen, page, siteTourOpen])
 
   function renderSettings(mobile = false) {
     return <>
@@ -78,7 +102,7 @@ export default function App() {
     <div className={`app ${dark ? 'dark' : ''} ${activeTheme === 'colorblind-friendly' ? 'color-safe-errors' : ''}`}
       data-theme={activeTheme} data-caret-style={settings.caretStyle} style={style}>
       <AppLayout page={page} onNavigate={setPage} desktopSettings={renderSettings()} mobileSettings={renderSettings(true)}
-        helpOpen={helpOpen} onHelpChange={setHelpOpen}>
+        helpOpen={helpOpen} onHelpChange={setHelpOpen} onTourStart={() => setSiteTourOpen(true)}>
         {settingsError && <ErrorBanner message={settingsError} dismissLabel="Dismiss settings error" onDismiss={dismissSettingsError} />}
         {storageError && <ErrorBanner message={storageError} onDismiss={() => setStorageError('')} />}
         {sound.showNotice && <SoundNotice onDismiss={sound.dismissNotice} />}
@@ -94,6 +118,7 @@ export default function App() {
         {page === 'guide' && <GuidePage progress={lessonProgress} onPractice={() => setPage('practice')}
           onLearn={openLearn} onReview={() => openLearn('daily-review')} />}
       </AppLayout>
+      <SiteTour open={siteTourOpen} onClose={closeSiteTour} />
     </div>
   )
 }

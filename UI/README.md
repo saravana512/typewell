@@ -75,6 +75,9 @@ preferences and audio controls are reused in the desktop sidebar and mobile top 
   keys, a daily weak-key warm-up, and locally saved progress.
 - Getting Ready opens with single-screen setup lessons: replay the hand placement
   animation, then try finding the F and J bumps with live key feedback.
+- A first-visit guided tour highlights practice options, the visual keyboard,
+  display and sound settings, lessons, progress, and the handbook. Replay it
+  from **Help & shortcuts → Take the site tour**.
 - Course lessons have no timer and unlock in order; learners can explicitly skip
   ahead. A "Don't look" option hides the keyboard, and a gentle stretch reminder
   appears after ten minutes in the course.

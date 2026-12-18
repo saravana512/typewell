@@ -52,7 +52,7 @@ export function ThemeControls({
           closeThemes()
         }
       }}>
-      <summary aria-label="Theme and display settings" title="Theme and display settings"><span aria-hidden="true">◉</span>{!mobile && <span>Theme & display</span>}</summary>
+      <summary data-tour="theme-settings" aria-label="Theme and display settings" title="Theme and display settings"><span aria-hidden="true">◉</span>{!mobile && <span>Theme & display</span>}</summary>
       <div className="theme-popover" role="group" aria-label="Theme and display settings">
         <div className="theme-panel-heading">
           <div><strong>Make it yours</strong><span>Changes apply across the whole app.</span></div>

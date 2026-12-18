@@ -45,7 +45,8 @@ export function VisualKeyboard({
   const sourceKey = physicalKey(reachFrom)
 
   return (
-    <section className={`keyboard-section shared-keyboard-section ${fingerColors ? 'finger-colored' : ''}`} aria-label="Visual keyboard">
+    <section className={`keyboard-section shared-keyboard-section ${fingerColors ? 'finger-colored' : ''}`}
+      data-tour={!fingerColors ? 'visual-keyboard' : undefined} aria-label="Visual keyboard">
       <div className="keyboard" data-expanded={expanded}>
         {rows.map((row, rowIndex) => (
           <div className={`key-row row-${rowIndex}`} key={row}>

@@ -13,13 +13,14 @@ const NAV_ITEMS: { page: Page; label: string; icon: IconName }[] = [
   { page: 'guide', label: 'Typing handbook', icon: 'book' },
 ]
 
-export function AppLayout({ page, onNavigate, desktopSettings, mobileSettings, helpOpen, onHelpChange, children }: {
+export function AppLayout({ page, onNavigate, desktopSettings, mobileSettings, helpOpen, onHelpChange, onTourStart, children }: {
   page: Page
   onNavigate: (page: Page) => void
   desktopSettings: ReactNode
   mobileSettings: ReactNode
   helpOpen: boolean
   onHelpChange: (open: boolean) => void
+  onTourStart: () => void
   children: ReactNode
 }) {
   const helpButton = useRef<HTMLButtonElement>(null)
@@ -45,6 +46,7 @@ export function AppLayout({ page, onNavigate, desktopSettings, mobileSettings, h
       <nav aria-label="Main navigation">
         {NAV_ITEMS.map(item => (
           <button className={`nav-item ${page === item.page ? 'active' : ''}`} key={item.page}
+            data-tour={`nav-${item.page}`}
             onClick={() => onNavigate(item.page)} aria-current={page === item.page ? 'page' : undefined}>
             <Icon name={item.icon} /><span>{item.label}</span>{page === item.page && <span className="nav-dot" />}
           </button>
@@ -57,7 +59,7 @@ export function AppLayout({ page, onNavigate, desktopSettings, mobileSettings, h
       </div>
       <div className="sidebar-bottom">
         <div className="appearance-controls">{desktopSettings}</div>
-        <button ref={helpButton} onClick={() => onHelpChange(true)}><Icon name="help" size={18} /><span>Help & shortcuts</span><kbd>?</kbd></button>
+        <button ref={helpButton} data-tour="help" onClick={() => onHelpChange(true)}><Icon name="help" size={18} /><span>Help & shortcuts</span><kbd>?</kbd></button>
         <div className="sidebar-footer">Made for your flow <span>✳</span></div>
       </div>
     </aside>
@@ -68,7 +70,7 @@ export function AppLayout({ page, onNavigate, desktopSettings, mobileSettings, h
         <div className="topbar-actions">
           <div className="local-badge"><span /> No account. Just you.</div>
           {mobileSettings}
-          <button className="mobile-action" onClick={() => onHelpChange(true)} aria-label="Help and shortcuts"><Icon name="help" size={17} /></button>
+          <button className="mobile-action" data-tour="help" onClick={() => onHelpChange(true)} aria-label="Help and shortcuts"><Icon name="help" size={17} /></button>
         </div>
       </header>
       <div className="main-content">
@@ -89,6 +91,10 @@ export function AppLayout({ page, onNavigate, desktopSettings, mobileSettings, h
           <div><dt>Start the timer</dt><dd>Type the first character</dd></div>
         </dl>
         <p className="help-note">WPM is correct characters divided by five, per minute. Accuracy includes corrected mistakes. Tests keep running if you leave the practice view. History stays in this browser only; there is no backend or account.</p>
+        <button className="secondary-button" onClick={() => {
+          closeHelp()
+          onTourStart()
+        }}>Take the site tour</button>
         <button className="primary-button" onClick={closeHelp}>Got it <Icon name="check" size={16} /></button>
       </div>
     </dialog>

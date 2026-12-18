@@ -19,7 +19,7 @@ export function SoundControls({ enabled, volume, onToggle, onVolumeChange, mobil
         event.currentTarget.querySelector('summary')?.focus()
       }
     }}>
-      <summary aria-label="Sound settings" title={`Typing sound ${enabled && volume > 0 ? `on at ${volume}%` : 'muted'}`}><Icon name={enabled && volume > 0 ? 'volume' : 'muted'} size={18} /></summary>
+      <summary data-tour="sound-settings" aria-label="Sound settings" title={`Typing sound ${enabled && volume > 0 ? `on at ${volume}%` : 'muted'}`}><Icon name={enabled && volume > 0 ? 'volume' : 'muted'} size={18} /></summary>
       <div className="sound-popover" role="group" aria-label="Typing sound settings">
         <div className="sound-popover-heading"><strong>Typing sound</strong><button className={`sound-toggle ${enabled ? 'enabled' : ''}`} onClick={onToggle} aria-label="Typing sound" aria-pressed={enabled}>{enabled ? 'On' : 'Off'}</button></div>
         <div className="volume-label"><span>Volume</span><output>{volume}%{!enabled && ' · muted'}</output></div>

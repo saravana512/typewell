@@ -42,6 +42,7 @@ export function PracticePage({ options, onOptionsChange, test, history, caretSty
       title={<>Small keystrokes.<br className="mobile-break" /> Big progress</>}
       description="A quiet place to clear your mind and let your fingers do the talking."
       decoration={<div className="heading-stamp" aria-hidden="true"><Icon name="keyboard" size={39} /><span>one word at a time</span><i>✦</i></div>}
+      tourTarget="practice"
     />
 
     <section className="practice-section" aria-label="Typing practice">
@@ -103,7 +104,7 @@ function PracticeSettings({ options: { mode, duration, wordCount, punctuation, n
 }) {
   const isTimed = mode === 'time'
   return (
-    <div className="practice-settings">
+    <div className="practice-settings" data-tour="practice-settings">
       <div className="segmented" aria-label="Practice mode">
         {MODES.map(({ id, label, icon }) => (
           <button key={id} aria-label={label} aria-pressed={mode === id} className={mode === id ? 'selected' : ''}
