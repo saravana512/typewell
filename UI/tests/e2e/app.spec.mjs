@@ -240,7 +240,7 @@ test('long passages keep the DOM small and still highlight typing and correction
 })
 
 for (const [name, firstWord, error, accuracy] of [
-  ['an extra letter', 'txhe', 'x', 89],
+  ['an extra letter', 'txhe', 'h', 89],
   ['a missing letter', 'te', 'h', 88],
 ]) {
   test(`practice recovers from ${name} without marking later correct letters wrong`, async ({
@@ -254,9 +254,11 @@ for (const [name, firstWord, error, accuracy] of [
     await page.getByRole('button', { name: '10', exact: true }).click()
 
     const words = page.locator('.typing-words')
+    const passage = await words.textContent()
     const input = page.getByRole('textbox', { name: 'Typing test input' })
     await input.pressSequentially(firstWord)
     await expect(words.locator('.incorrect')).toHaveText([error])
+    expect(await words.textContent()).toBe(passage)
     await expect(words.locator('.current-character')).toHaveText(' ')
 
     await input.pressSequentially(' the ')
@@ -275,3 +277,37 @@ for (const [name, firstWord, error, accuracy] of [
     ).toBeVisible()
   })
 }
+
+test('wrong keys mark expected letters without adding characters to the passage', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Math.random = () => 0
+  })
+  await openApp(page)
+  await page.getByRole('button', { name: 'Words' }).click()
+  await page.getByRole('button', { name: '10', exact: true }).click()
+
+  const words = page.locator('.typing-words')
+  const passage = await words.textContent()
+  const input = page.getByRole('textbox', { name: 'Typing test input' })
+  const marked = () =>
+    words.evaluate((element) =>
+      [...element.querySelectorAll('.incorrect')].map((node) => node.textContent),
+    )
+
+  await input.pressSequentially('kmksdfnvsdkjfvansdjkfvbsdjfv')
+  await expect.poll(marked).toEqual(['the', ' '])
+  expect(await words.textContent()).toBe(passage)
+
+  await input.pressSequentially(' thexyz')
+  await expect.poll(marked).toEqual(['the ', ' '])
+  await expect(words.locator('.current-character')).toHaveClass(/incorrect/)
+  expect(await words.textContent()).toBe(passage)
+
+  await input.pressSequentially(' the')
+  await expect(words.locator('.current-character')).not.toHaveClass(/incorrect/)
+  await expect.poll(marked).toEqual(['the ', ' '])
+  await expect(words.locator('.correct').last()).toHaveText('the')
+  expect(await words.textContent()).toBe(passage)
+})

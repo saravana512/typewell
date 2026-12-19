@@ -23,7 +23,7 @@ export function TypingInput({
   const textRef = useRef<HTMLDivElement>(null)
   const characterRef = useRef<HTMLSpanElement>(null)
   const caretRef = useRef<HTMLSpanElement>(null)
-  const { runs, cursor } = alignment
+  const { runs, cursor, cursorError } = alignment
 
   const positionCaret = useCallback((animate: boolean) => {
     const character = characterRef.current
@@ -112,7 +112,10 @@ export function TypingInput({
           </span>
         ))}
         {cursor < passage.length && (
-          <span ref={characterRef} className="current-character">
+          <span
+            ref={characterRef}
+            className={cursorError ? 'current-character incorrect' : 'current-character'}
+          >
             {passage[cursor]}
           </span>
         )}
