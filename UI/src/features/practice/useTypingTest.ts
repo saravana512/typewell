@@ -7,6 +7,7 @@ import { makePassage } from './passages'
 import type { PracticeOptions, TestConfig } from './testConfig'
 
 type Status = 'ready' | 'running' | 'finished'
+const EMPTY_INPUT = { typed: '', alignment: alignPassage('', '') }
 
 export function useTypingTest(
   { mode, duration, wordCount, punctuation, numbers }: PracticeOptions,
@@ -15,7 +16,7 @@ export function useTypingTest(
   playSound: (phase: 'press' | 'prepare', key?: string) => void,
 ) {
   const [passage, setPassage] = useState(() => makePassage(mode, wordCount, punctuation, numbers))
-  const [typed, setTyped] = useState('')
+  const [{ typed, alignment }, setInput] = useState(EMPTY_INPUT)
   const [status, setStatus] = useState<Status>('ready')
   const [elapsed, setElapsed] = useState(0)
   const [attempts, setAttempts] = useState({ total: 0, errors: 0 })
@@ -29,7 +30,6 @@ export function useTypingTest(
   const startedAt = useRef<number | null>(null)
   const saved = useRef(false)
 
-  const alignment = useMemo(() => alignPassage(typed, passage), [typed, passage])
   const { correct } = alignment
   const wpm = elapsed > 0 ? Math.round(correct / 5 / (elapsed / 60)) : 0
   const accuracy = attempts.total
@@ -48,7 +48,7 @@ export function useTypingTest(
 
   const restart = useCallback(
     (focus = true, samePassage = false) => {
-      setTyped('')
+      setInput(EMPTY_INPUT)
       setElapsed(0)
       setAttempts({ total: 0, errors: 0 })
       setStatus('ready')
@@ -187,7 +187,7 @@ export function useTypingTest(
         errors: previous.errors + errors,
       }))
     }
-    setTyped(value)
+    setInput({ typed: value, alignment: nextAlignment })
     setLastKey(value[value.length - 1]?.toLowerCase() ?? '')
     const seconds = Math.max((now - startedAt.current) / 1000, 0.1)
     setElapsed(mode === 'time' ? Math.min(duration, seconds) : seconds)

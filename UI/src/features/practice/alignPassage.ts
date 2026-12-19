@@ -9,29 +9,32 @@ function compareWord(input: string, target: string, complete: boolean) {
   }
 
   // Match the current input to the closest prefix; completed words match the whole target.
-  const costs = Array.from({ length: input.length + 1 }, (_, i) =>
-    Array.from({ length: target.length + 1 }, (_, j) => (i === 0 ? j : i)),
-  )
+  const width = target.length + 1
+  const costs = new Uint32Array((input.length + 1) * width)
+  for (let j = 1; j < width; j++) costs[j] = j
   for (let i = 1; i <= input.length; i++) {
-    for (let j = 1; j <= target.length; j++) {
-      costs[i][j] = Math.min(
-        costs[i - 1][j] + 1,
-        costs[i][j - 1] + 1,
-        costs[i - 1][j - 1] + Number(input[i - 1] !== target[j - 1]),
+    const row = i * width
+    costs[row] = i
+    for (let j = 1; j < width; j++) {
+      const cell = row + j
+      costs[cell] = Math.min(
+        costs[cell - width] + 1,
+        costs[cell - 1] + 1,
+        costs[cell - width - 1] + Number(input[i - 1] !== target[j - 1]),
       )
     }
   }
 
-  const last = costs[input.length]
+  const last = input.length * width
   let consumed = complete ? target.length : Math.min(input.length, target.length)
   if (!complete) {
     const lastInput = input[input.length - 1]
-    for (let j = 0; j < last.length; j++) {
+    for (let j = 0; j < width; j++) {
       const endsWithMatch = j > 0 && target[j - 1] === lastInput
       const currentEndsWithMatch = consumed > 0 && target[consumed - 1] === lastInput
       if (
-        last[j] < last[consumed] ||
-        (last[j] === last[consumed] &&
+        costs[last + j] < costs[last + consumed] ||
+        (costs[last + j] === costs[last + consumed] &&
           (endsWithMatch !== currentEndsWithMatch
             ? endsWithMatch
             : Math.abs(input.length - j) < Math.abs(input.length - consumed)))
@@ -45,11 +48,12 @@ function compareWord(input: string, target: string, complete: boolean) {
   let i = input.length
   let j = consumed
   while (i > 0 || j > 0) {
+    const cell = i * width + j
     const matches = i > 0 && j > 0 && input[i - 1] === target[j - 1]
-    if (i > 0 && j > 0 && costs[i][j] === costs[i - 1][j - 1] + Number(!matches)) {
+    if (i > 0 && j > 0 && costs[cell] === costs[cell - width - 1] + Number(!matches)) {
       steps.push({ text: target[--j], match: matches ? 'correct' : 'incorrect' })
       i--
-    } else if (i > 0 && costs[i][j] === costs[i - 1][j] + 1) {
+    } else if (i > 0 && costs[cell] === costs[cell - width] + 1) {
       steps.push({ text: input[--i], match: 'incorrect' })
     } else {
       steps.push({ text: target[--j], match: 'incorrect', omitted: true })

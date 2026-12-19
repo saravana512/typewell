@@ -1,4 +1,4 @@
-import { lazy } from 'react'
+import { lazy, useMemo } from 'react'
 import { Icon } from '../../shared/Icon'
 import { LazyContent } from '../../shared/LazyContent'
 import { PageHeading } from '../../shared/PageHeading'
@@ -59,8 +59,13 @@ export function PracticePage({
   const goal = mode === 'quote' ? passage.split(' ').length : wordCount
   const { completedWords, cursor } = alignment
   const progress = finished ? 100 : (isTimed ? elapsed / duration : cursor / passage.length) * 100
-  const matchingHistory = comparableResults(history, config)
-  const best = Math.max(0, ...matchingHistory.map((result) => result.wpm))
+  const { hasMatchingHistory, best } = useMemo(() => {
+    const matches = comparableResults(history, config)
+    return {
+      hasMatchingHistory: matches.length > 0,
+      best: matches.reduce((max, result) => Math.max(max, result.wpm), 0),
+    }
+  }, [history, config])
 
   return (
     <>
@@ -195,7 +200,7 @@ export function PracticePage({
           <div>
             <div className="card-eyebrow">BEST WITH THESE SETTINGS</div>
             <h3>
-              {matchingHistory.length ? (
+              {hasMatchingHistory ? (
                 <>
                   {best} <span>words per minute</span>
                 </>

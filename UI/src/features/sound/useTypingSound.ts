@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { preload } from 'react-dom'
 import { DEFAULT_SOUND_STYLE, parseSoundStyle, SOUND_STYLES, SOUND_TAP_COUNT } from './soundStyles'
 import type { SoundStyle } from './soundStyles'
@@ -15,7 +15,10 @@ async function loadRecording(context: AudioContext, style: SoundStyle): Promise<
   const response = await fetch(recordingUrl(style), { signal: AbortSignal.timeout(10000) })
   if (!response.ok) throw new Error(`Keyboard recording returned ${response.status}.`)
   const recording = await context.decodeAudioData(await response.arrayBuffer())
-  if (recording.length < Math.round(SOUND_TAP_COUNT * SOUND_STYLES[style].tapSeconds * recording.sampleRate)) {
+  if (
+    recording.length <
+    Math.round(SOUND_TAP_COUNT * SOUND_STYLES[style].tapSeconds * recording.sampleRate)
+  ) {
     throw new Error('Keyboard recording is too short.')
   }
   return recording
@@ -60,7 +63,9 @@ export function useTypingSound(onStorageError: (message: string) => void) {
       setStyle(selectedStyle.current)
     } catch (cause) {
       console.error('Could not restore or save typing sound preferences:', cause)
-      setSoundError('Your sound preferences could not be loaded or saved. Use the sound controls to try again.')
+      setSoundError(
+        'Your sound preferences could not be loaded or saved. Use the sound controls to try again.',
+      )
     }
     if (soundAllowed.current && volumeLevel.current > 0) {
       preload(recordingUrl(selectedStyle.current), { as: 'fetch', crossOrigin: 'anonymous' })
@@ -77,7 +82,9 @@ export function useTypingSound(onStorageError: (message: string) => void) {
       audioContext.current = null
       cachedRecordings.clear()
       if (context && context.state !== 'closed') {
-        void context.close().catch((cause: unknown) => console.error('Could not close typing audio:', cause))
+        void context
+          .close()
+          .catch((cause: unknown) => console.error('Could not close typing audio:', cause))
       }
     }
   }, [])
@@ -91,10 +98,13 @@ export function useTypingSound(onStorageError: (message: string) => void) {
       audioSources.current.forEach((_, source) => source.stop())
       audioSources.current.clear()
     }
-    try { localStorage.setItem(SOUND_STORAGE_KEY, String(next)) }
-    catch (cause) {
+    try {
+      localStorage.setItem(SOUND_STORAGE_KEY, String(next))
+    } catch (cause) {
       console.error('Could not save typing sound preference:', cause)
-      onStorageError('Your sound preference could not be saved. It will only apply until you reload.')
+      onStorageError(
+        'Your sound preference could not be saved. It will only apply until you reload.',
+      )
     }
   }
 
@@ -103,10 +113,11 @@ export function useTypingSound(onStorageError: (message: string) => void) {
     setVolume(value)
     if (value === 0) playback.current.revision++
     audioSources.current.forEach(({ gain, level }) => {
-      gain.gain.setTargetAtTime(level * value / 100, gain.context.currentTime, 0.005)
+      gain.gain.setTargetAtTime((level * value) / 100, gain.context.currentTime, 0.005)
     })
-    try { localStorage.setItem(VOLUME_STORAGE_KEY, String(value)) }
-    catch (cause) {
+    try {
+      localStorage.setItem(VOLUME_STORAGE_KEY, String(value))
+    } catch (cause) {
       console.error('Could not save typing volume:', cause)
       onStorageError('Your volume could not be saved. It will only apply until you reload.')
     }
@@ -118,8 +129,9 @@ export function useTypingSound(onStorageError: (message: string) => void) {
     selectedStyle.current = next
     setStyle(next)
     setSoundError('')
-    try { localStorage.setItem(STYLE_STORAGE_KEY, next) }
-    catch (cause) {
+    try {
+      localStorage.setItem(STYLE_STORAGE_KEY, next)
+    } catch (cause) {
       console.error('Could not save typing sound style:', cause)
       onStorageError('Your sound style could not be saved. It will only apply until you reload.')
     }
@@ -140,14 +152,19 @@ export function useTypingSound(onStorageError: (message: string) => void) {
     const requestedStyle = selectedStyle.current
     const session = playback.current
     const revision = session.revision
-    const canPlay = () => session.active && soundAllowed.current && volumeLevel.current > 0 && session.revision === revision
+    const canPlay = () =>
+      session.active &&
+      soundAllowed.current &&
+      volumeLevel.current > 0 &&
+      session.revision === revision
     try {
       if (typeof AudioContext !== 'function') throw new Error('Web Audio is not supported.')
       const context = audioContext.current ?? new AudioContext({ latencyHint: 'interactive' })
       audioContext.current = context
       if (context.state === 'suspended') await context.resume()
       if (!canPlay()) return
-      if (context.state !== 'running') throw new Error('Audio playback is paused or blocked by the browser.')
+      if (context.state !== 'running')
+        throw new Error('Audio playback is paused or blocked by the browser.')
       const cache = recordings.current
       let pending = cache.get(requestedStyle)
       if (!pending) {
@@ -160,7 +177,8 @@ export function useTypingSound(onStorageError: (message: string) => void) {
       const recording = await pending
       if (!canPlay()) return
       // Discard cold-load keystrokes instead of replaying them in a delayed burst.
-      if (phase === 'prepare' || (phase === 'press' && performance.now() - requestedAt > 120)) return
+      if (phase === 'prepare' || (phase === 'press' && performance.now() - requestedAt > 120))
+        return
 
       let sampleIndex: number
       let pitch = 1
@@ -175,7 +193,8 @@ export function useTypingSound(onStorageError: (message: string) => void) {
         pitch = 1.04
       } else {
         let hash = 0
-        for (const character of key.toLowerCase()) hash = (hash * 31 + character.charCodeAt(0)) >>> 0
+        for (const character of key.toLowerCase())
+          hash = (hash * 31 + character.charCodeAt(0)) >>> 0
         sampleIndex = hash % 6
         pitch = 0.99 + (hash % 4) * 0.01
       }
@@ -184,7 +203,7 @@ export function useTypingSound(onStorageError: (message: string) => void) {
       source.buffer = recording
       source.playbackRate.value = requestedStyle === 'classic' ? pitch : 1
       const level = sampleIndex >= 6 ? 0.75 : 0.65
-      gain.gain.value = level * volumeLevel.current / 100
+      gain.gain.value = (level * volumeLevel.current) / 100
       source.connect(gain)
       gain.connect(context.destination)
       audioSources.current.set(source, { gain, level })
@@ -199,14 +218,37 @@ export function useTypingSound(onStorageError: (message: string) => void) {
       if (!canPlay()) return
       console.error('Could not play typing sound:', cause)
       updateEnabled(false)
-      setSoundError('Typing sound is unavailable. Check your browser audio settings, then enable sound to retry.')
+      setSoundError(
+        'Typing sound is unavailable. Check your browser audio settings, then enable sound to retry.',
+      )
     }
   }
 
+  // Stable wrappers let memoized controls skip rerenders on every keystroke.
+  const latest = useRef({ toggleSound, updateVolume, updateStyle, playSound })
+  useLayoutEffect(() => {
+    latest.current = { toggleSound, updateVolume, updateStyle, playSound }
+  })
+  const controls = useMemo(
+    () => ({
+      toggleSound: () => latest.current.toggleSound(),
+      updateVolume: (value: number) => latest.current.updateVolume(value),
+      updateStyle: (next: SoundStyle) => latest.current.updateStyle(next),
+      previewSound: () => {
+        void latest.current.playSound('preview', 't')
+      },
+    }),
+    [],
+  )
+
   return {
-    enabled, volume, style, showNotice, soundError,
+    enabled,
+    volume,
+    style,
+    showNotice,
+    soundError,
     dismissNotice: () => setShowNotice(false),
-    toggleSound, updateVolume, updateStyle, playSound,
-    previewSound: () => { void playSound('preview', 't') },
+    playSound,
+    ...controls,
   }
 }

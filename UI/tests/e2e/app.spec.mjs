@@ -115,6 +115,7 @@ test('persists theme, appearance, font, sound style, mute state, and volume', as
 test('guided course unlocks lessons, records completion, and restores progress', async ({
   page,
 }) => {
+  await page.clock.install()
   await openApp(page)
   await page.getByRole('button', { name: 'Learn to type' }).click()
 
@@ -132,9 +133,15 @@ test('guided course unlocks lessons, records completion, and restores progress',
   await expect(page.getByRole('heading', { name: 'Start with F and J' })).toBeVisible()
   const input = page.getByRole('textbox', { name: 'Type the lesson text' })
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await input.press('f')
+  await expect(page.getByText(/Keep going/)).toBeVisible()
+  await page.clock.fastForward(2100)
+  await expect(page.getByText('Space: press gently with either thumb.')).toBeVisible()
+  await input.press('Space')
+  await expect(page.getByText(/Keep going/)).toBeVisible()
 
   const stages = [
-    ['f j f j', 'Continue'],
+    ['j f j', 'Continue'],
     ['fff jjj fjf jfj', 'Continue'],
     ['ff fj jf', 'Continue'],
     ['fj jf ff jj', 'See results'],

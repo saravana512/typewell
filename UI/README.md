@@ -137,3 +137,46 @@ preferences are browser-specific as well. Summaries and records cover the retain
 visible, but results without configuration metadata are excluded from grouped
 records and comparisons because their original options are unknown.
 Google Fonts is optional; system fallback fonts work offline.
+
+## Time and space complexity
+
+The costs below describe app work, not browser layout, network latency, or the
+browser's total tab memory. `N` is typed length plus the portion of the target
+examined during alignment, `H` is retained practice history (at most 100),
+`L` is the lesson count, and `T` is the theme count (across a fixed set of groups).
+
+| Path                                          | Time                                                                                                                      | Extra space and trade-off                                                                                                                                                                                                                                     |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Generate a practice passage                   | O(P) for P output characters                                                                                              | O(P) for the passage. The word list is static.                                                                                                                                                                                                                |
+| Align practice input                          | O(N + Σ m×n) per input, where m and n are typed and target lengths for each mismatched word                               | O(N + max(m×n)) for text, runs and the largest edit-distance table. Exact prefixes bypass the table. Mismatches use a flat 4-byte-per-cell table with no per-row arrays. Input and alignment update together, so scoring and rendering reuse one calculation. |
+| Render practice text and best score           | O(R) highlight nodes for R runs, plus untouched text; matching history is recomputed only when settings or history change | O(R) DOM nodes plus text. An untouched passage uses two spans. The matching-history scan is O(H) for fixed-size configurations; quote comparison also depends on quote length.                                                                                |
+| Review progress                               | O(H) for grouping, filtering and aggregates when configuration size is fixed                                              | O(H) records and temporary groups. Trend charts use at most 20 matching results.                                                                                                                                                                              |
+| Browse the course                             | O(L) to build and render the course index, down from O(L²) repeated list searches on each render                          | O(L) for the index; lesson-position lookup is O(1) on average. The inactivity hint fires once per idle period rather than polling.                                                                                                                            |
+| Choose a theme                                | O(T) for the unfiltered picker; up to O(T×F) with F favorites                                                             | O(T) theme entries. Typing alone doesn't rerender theme controls or rebuild the active palette.                                                                                                                                                               |
+| Play a typing sound                           | O(1) average lookup per key for a cached pack; decoding depends on the recording size                                     | O(B + A) for B bytes of decoded recordings and A active sounds. Packs load by selection, and ended sounds disconnect. Sound controls keep stable handlers, so typing doesn't rerender them.                                                                   |
+| Navigate, open the tour, or read the handbook | Linear in the number of items rendered or inspected                                                                       | Static content is bounded; lesson, handbook and progress bundles load on demand.                                                                                                                                                                              |
+
+### Measured results
+
+Measured on a Mac in Chromium by comparing the previous commit with this
+version. Each typing run used 200 keystrokes in a 100-word test, with one
+mistake every 17 characters. Node figures are medians of repeated runs over real
+app data. Treat them as relative: absolute timings vary by machine. Browser
+memory for the whole tab was not measured.
+
+| Path                                   | Before                       | After                 |
+| -------------------------------------- | ---------------------------- | --------------------- |
+| Production script time per keystroke   | 0.38 ms                      | 0.22 ms               |
+| Main-thread task time per keystroke    | 1.27 ms                      | 0.82 ms               |
+| Alignment for 250 inputs, same results | 6.43 ms (computed twice)     | 0.91 ms               |
+| Theme controls rerenders while typing  | 1,200 (dev, Strict Mode)     | 0                     |
+| Sound controls rerenders while typing  | 1,200 (dev, Strict Mode)     | 0                     |
+| Best-score history scans per test      | 250 × 8 µs ≈ 2 ms (H = 100)  | 1 × 8 µs              |
+| Course-map index lookups per render    | 1,296 ID comparisons, 1.6 µs | 0 comparisons, 0.1 µs |
+| Lesson timer callbacks in 10 s idle    | 33                           | 1                     |
+| Active palette rebuild per keystroke   | 0.04 µs                      | 0 (memoized)          |
+
+The course-map and palette gains are tiny at the current sizes (36 lessons and
+19 themes). The changes remove repeated searches and keep these paths linear as
+content grows. Removing the sound-controls rerenders did not produce a
+measurable change in total script time.
