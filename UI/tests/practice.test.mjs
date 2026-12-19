@@ -2,39 +2,132 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { DEFAULT_SETTINGS, parseSettings } from '../.test-build/app/settings.js'
 import { dailyThemeId, THEME_IDS, THEMES } from '../.test-build/features/display/themes.js'
-import { configKey } from '../.test-build/features/practice/testConfig.js'
-import { comparableResults, parseHistory, personalBests } from '../.test-build/features/progress/history.js'
+import { makePassage } from '../.test-build/features/practice/passages.js'
+import {
+  configKey,
+  configLabel,
+  isMode,
+  isTestConfig,
+} from '../.test-build/features/practice/testConfig.js'
+import {
+  comparableResults,
+  parseHistory,
+  personalBests,
+} from '../.test-build/features/progress/history.js'
 import { LESSONS, introducedKeys, lessonText } from '../.test-build/features/learn/curriculum.js'
 import { allMappedKeys, fingerForKey, physicalKey } from '../.test-build/features/learn/fingers.js'
 import {
-  EMPTY_LESSON_PROGRESS, parseLessonProgress, saveLessonResult, weakKeys,
+  EMPTY_LESSON_PROGRESS,
+  parseLessonProgress,
+  saveLessonResult,
+  weakKeys,
 } from '../.test-build/features/learn/lessonProgress.js'
 
 const config = { mode: 'time', target: 30, punctuation: false, numbers: false }
 const result = (id, settings = config, wpm = 60, accuracy = 98) => ({
-  id, date: '2026-12-15T12:00:00.000Z', wpm, accuracy, seconds: 30,
-  mode: settings?.mode ?? 'time', ...(settings ? { config: settings } : {}),
+  id,
+  date: '2026-12-15T12:00:00.000Z',
+  wpm,
+  accuracy,
+  seconds: 30,
+  mode: settings?.mode ?? 'time',
+  ...(settings ? { config: settings } : {}),
+})
+
+test('practice modes and test configurations accept only supported targets', () => {
+  assert.equal(isMode('quote'), true)
+  assert.equal(isMode('practice'), false)
+  assert.equal(isTestConfig(config), true)
+  assert.equal(isTestConfig({ ...config, target: 17 }), false)
+  assert.equal(isTestConfig({ ...config, mode: 'words', target: 25 }), true)
+  assert.equal(
+    isTestConfig({
+      ...config,
+      mode: 'quote',
+      target: 'A quiet moment.',
+      punctuation: false,
+      numbers: false,
+    }),
+    true,
+  )
+  assert.equal(
+    isTestConfig({
+      ...config,
+      mode: 'quote',
+      target: 'A quiet moment.',
+      punctuation: true,
+    }),
+    false,
+  )
+  assert.equal(configLabel(config), '30s · no punctuation · no numbers')
+  assert.equal(
+    configLabel({ mode: 'quote', target: 'A quiet moment.', punctuation: false, numbers: false }),
+    'Quote: A quiet moment.',
+  )
+})
+
+test('passage generation honors mode lengths, punctuation, numbers, and quote text', () => {
+  const random = Math.random
+  Math.random = () => 0
+  try {
+    assert.equal(makePassage('time', 10, false, false).split(' ').length, 350)
+
+    const words = makePassage('words', 10, true, true).split(' ')
+    assert.equal(words.length, 10)
+    assert.equal(words[0], 'The')
+    assert.equal(words[4], 'the,')
+    assert.equal(words[7], '0')
+    assert.equal(words[9], 'the.')
+
+    assert.equal(
+      makePassage('quote', 10, true, true),
+      'Almost everything will work again if you unplug it for a few minutes, including you.',
+    )
+  } finally {
+    Math.random = random
+  }
 })
 
 test('settings round-trip all preferences without losing inactive mode choices', () => {
   const settings = {
-    ...DEFAULT_SETTINGS, mode: 'quote', duration: 120, wordCount: 100, punctuation: true, numbers: true,
-    theme: 'lavender', appearance: 'system', caretStyle: 'block', typingFont: 'jetbrains-mono',
-    favoriteThemes: ['classic', 'lavender'], dailyTheme: true,
+    ...DEFAULT_SETTINGS,
+    mode: 'quote',
+    duration: 120,
+    wordCount: 100,
+    punctuation: true,
+    numbers: true,
+    theme: 'lavender',
+    appearance: 'system',
+    caretStyle: 'block',
+    typingFont: 'jetbrains-mono',
+    favoriteThemes: ['classic', 'lavender'],
+    dailyTheme: true,
   }
   assert.deepEqual(parseSettings(JSON.stringify(settings)), settings)
 })
 
 test('missing settings use defaults, while malformed and out-of-range data throw', () => {
   assert.deepEqual(parseSettings(null), DEFAULT_SETTINGS)
-  for (const raw of ['{', 'null', '{}', JSON.stringify({ ...parseSettings(null), duration: 31 }),
-    JSON.stringify({ ...parseSettings(null), dark: 'true' })]) {
+  for (const raw of [
+    '{',
+    'null',
+    '{}',
+    JSON.stringify({ ...parseSettings(null), duration: 31 }),
+    JSON.stringify({ ...parseSettings(null), dark: 'true' }),
+  ]) {
     assert.throws(() => parseSettings(raw))
   }
 })
 
 test('legacy theme settings migrate dark mode and fill new appearance defaults', () => {
-  const legacy = { mode: 'words', duration: 60, wordCount: 50, punctuation: true, numbers: false, dark: true }
+  const legacy = {
+    mode: 'words',
+    duration: 60,
+    wordCount: 50,
+    punctuation: true,
+    numbers: false,
+    dark: true,
+  }
   const migrated = parseSettings(JSON.stringify(legacy))
   assert.equal(migrated.appearance, 'dark')
   assert.equal(migrated.theme, 'classic')
@@ -47,7 +140,18 @@ test('all palettes have light and dark colors and daily theme is stable within a
   assert.equal(new Set(THEME_IDS).size, THEMES.length)
   for (const theme of THEMES) {
     for (const mode of ['light', 'dark']) {
-      for (const token of ['bg', 'panel', 'sidebar', 'ink', 'muted', 'line', 'accent', 'error', 'focus', 'button']) {
+      for (const token of [
+        'bg',
+        'panel',
+        'sidebar',
+        'ink',
+        'muted',
+        'line',
+        'accent',
+        'error',
+        'focus',
+        'button',
+      ]) {
         assert.match(theme[mode][token], /^#[\da-f]{6}$/i, `${theme.name} ${mode} ${token}`)
       }
     }
@@ -58,9 +162,11 @@ test('all palettes have light and dark colors and daily theme is stable within a
 })
 
 test('theme text, status, accent, and button label colors meet 4.5:1 contrast', () => {
-  const luminance = hex => {
-    const [r, g, b] = hex.match(/[a-f\d]{2}/gi).map(value => parseInt(value, 16) / 255)
-      .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+  const luminance = (hex) => {
+    const [r, g, b] = hex
+      .match(/[a-f\d]{2}/gi)
+      .map((value) => parseInt(value, 16) / 255)
+      .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
   }
   const contrast = (first, second) => {
@@ -68,23 +174,37 @@ test('theme text, status, accent, and button label colors meet 4.5:1 contrast', 
     return (lighter + 0.05) / (darker + 0.05)
   }
   const pairs = [
-    ['ink', 'panel'], ['muted', 'panel'], ['accent', 'softAccent'], ['error', 'errorBg'],
-    ['buttonText', 'button'], ['buttonText', 'buttonHover'], ['buttonText', 'brand'],
+    ['ink', 'panel'],
+    ['muted', 'panel'],
+    ['accent', 'softAccent'],
+    ['error', 'errorBg'],
+    ['buttonText', 'button'],
+    ['buttonText', 'buttonHover'],
+    ['buttonText', 'brand'],
   ]
-  for (const theme of THEMES) for (const mode of ['light', 'dark']) {
-    for (const [foreground, background] of pairs) {
-      assert.ok(contrast(theme[mode][foreground], theme[mode][background]) >= 4.5,
-        `${theme.name} ${mode}: ${foreground} on ${background}`)
+  for (const theme of THEMES)
+    for (const mode of ['light', 'dark']) {
+      for (const [foreground, background] of pairs) {
+        assert.ok(
+          contrast(theme[mode][foreground], theme[mode][background]) >= 4.5,
+          `${theme.name} ${mode}: ${foreground} on ${background}`,
+        )
+      }
     }
-  }
 })
 
 test('legacy history remains readable but is never assigned guessed settings', () => {
   const legacy = result('old', null, 150)
   const history = parseHistory(JSON.stringify([legacy, result('new')]))
   assert.deepEqual(history[0], legacy)
-  assert.deepEqual(comparableResults(history, config).map(item => item.id), ['new'])
-  assert.deepEqual(personalBests(history).map(item => item.id), ['new'])
+  assert.deepEqual(
+    comparableResults(history, config).map((item) => item.id),
+    ['new'],
+  )
+  assert.deepEqual(
+    personalBests(history).map((item) => item.id),
+    ['new'],
+  )
 })
 
 test('comparisons separate mode, target, punctuation and numbers', () => {
@@ -95,8 +215,14 @@ test('comparisons separate mode, target, punctuation and numbers', () => {
     { ...config, numbers: true },
     { ...config, punctuation: true, numbers: true },
   ]
-  const history = [result('matching'), ...variants.map((settings, index) => result(String(index), settings))]
-  assert.deepEqual(comparableResults(history, config).map(item => item.id), ['matching'])
+  const history = [
+    result('matching'),
+    ...variants.map((settings, index) => result(String(index), settings)),
+  ]
+  assert.deepEqual(
+    comparableResults(history, config).map((item) => item.id),
+    ['matching'],
+  )
   assert.equal(personalBests(history).length, 6)
 })
 
@@ -104,13 +230,23 @@ test('quotes compare only with the exact same passage', () => {
   const quote = { mode: 'quote', target: 'A quiet moment.', punctuation: false, numbers: false }
   const other = { ...quote, target: 'A different moment.' }
   const history = [result('same', quote), result('different', other)]
-  assert.deepEqual(comparableResults(history, quote).map(item => item.id), ['same'])
+  assert.deepEqual(
+    comparableResults(history, quote).map((item) => item.id),
+    ['same'],
+  )
   assert.notEqual(configKey(quote), configKey(other))
 })
 
 test('personal best uses highest speed, then accuracy, without mutating history', () => {
-  const history = [result('slow', config, 50), result('less-accurate', config, 70, 95), result('best', config, 70, 99)]
-  assert.deepEqual(personalBests(history).map(item => item.id), ['best'])
+  const history = [
+    result('slow', config, 50),
+    result('less-accurate', config, 70, 95),
+    result('best', config, 70, 99),
+  ]
+  assert.deepEqual(
+    personalBests(history).map((item) => item.id),
+    ['best'],
+  )
   assert.equal(history.length, 3)
 })
 
@@ -129,9 +265,14 @@ test('history rejects malformed configuration instead of poisoning comparisons',
 test('appearance settings reject unknown themes, favorites, fonts, and caret styles', () => {
   const base = { ...DEFAULT_SETTINGS }
   for (const change of [
-    { theme: 'made-up' }, { favoriteThemes: ['made-up'] }, { typingFont: 'comic-sans' }, { caretStyle: 'dot' },
-    { appearance: 'automatic' }, { dailyTheme: 'yes' },
-  ]) assert.throws(() => parseSettings(JSON.stringify({ ...base, ...change })))
+    { theme: 'made-up' },
+    { favoriteThemes: ['made-up'] },
+    { typingFont: 'comic-sans' },
+    { caretStyle: 'dot' },
+    { appearance: 'automatic' },
+    { dailyTheme: 'yes' },
+  ])
+    assert.throws(() => parseSettings(JSON.stringify({ ...base, ...change })))
 })
 
 test('every lesson only practices physical keys introduced by that lesson or earlier', () => {
@@ -140,7 +281,8 @@ test('every lesson only practices physical keys introduced by that lesson or ear
   for (const lesson of LESSONS) {
     for (const key of lesson.newKeys) assert.ok(fingerForKey(key), `${lesson.id}: ${key}`)
     for (const text of lessonText(lesson)) {
-      for (const character of text) assert.ok(fingerForKey(physicalKey(character)), `${lesson.id}: ${character}`)
+      for (const character of text)
+        assert.ok(fingerForKey(physicalKey(character)), `${lesson.id}: ${character}`)
     }
   }
 })
@@ -167,8 +309,26 @@ test('lesson progress rejects malformed records and incomplete results', () => {
     '{',
     'null',
     JSON.stringify({ completed: {}, lastLessonId: 'made-up', unlockedThrough: 0 }),
-    JSON.stringify({ completed: { 'home-fj': { stars: 4, bestAccuracy: 100, completedAt: new Date().toISOString(), missedKeys: [] } }, lastLessonId: 'home-fj', unlockedThrough: 0 }),
-    JSON.stringify({ completed: { 'home-fj': { stars: 1, bestAccuracy: 98, completedAt: 'bad-date', missedKeys: ['?'] } }, lastLessonId: 'home-fj', unlockedThrough: 0 }),
-  ]) assert.throws(() => parseLessonProgress(raw))
+    JSON.stringify({
+      completed: {
+        'home-fj': {
+          stars: 4,
+          bestAccuracy: 100,
+          completedAt: new Date().toISOString(),
+          missedKeys: [],
+        },
+      },
+      lastLessonId: 'home-fj',
+      unlockedThrough: 0,
+    }),
+    JSON.stringify({
+      completed: {
+        'home-fj': { stars: 1, bestAccuracy: 98, completedAt: 'bad-date', missedKeys: ['?'] },
+      },
+      lastLessonId: 'home-fj',
+      unlockedThrough: 0,
+    }),
+  ])
+    assert.throws(() => parseLessonProgress(raw))
   assert.throws(() => saveLessonResult(EMPTY_LESSON_PROGRESS, 'home-fj', 94, []))
 })

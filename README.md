@@ -25,6 +25,8 @@ repository root:
 bash scripts/check-changes.sh origin/main
 npm --prefix UI run lint
 npm --prefix UI test
+npm --prefix UI exec playwright install chromium
+npm --prefix UI run test:e2e
 npm --prefix UI run build -- --base /typewell/
 ```
 
@@ -34,8 +36,11 @@ Git includes them. Omit `origin/main` to check only edits since `HEAD`. To fix a
 formatting failure, run `./UI/node_modules/.bin/prettier --write <file>` from the
 repository root, replacing `<file>` with the reported path.
 
-The tests cover saved settings, practice history, lesson progress, and sound
-assets. The production build also type-checks the app.
+The tests cover settings, practice history, lesson progress, passages, and sound
+assets. Playwright end-to-end tests exercise practice, settings persistence,
+course progression, and the guided tour in Chromium. Install Chromium once with
+the command above before running `test:e2e`. The production build also type-checks
+the app.
 
 ## Deploy to GitHub Pages
 

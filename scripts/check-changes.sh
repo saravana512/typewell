@@ -10,5 +10,15 @@ else
 fi
 
 git diff --check "$base" --
-git diff --name-only --diff-filter=ACMRT -z "$base" -- |
-  xargs -0 -r ./UI/node_modules/.bin/prettier --check --ignore-unknown --
+prettier_files=()
+while IFS= read -r -d '' file; do
+  case "$file" in
+    *.cjs|*.css|*.html|*.js|*.json|*.jsonc|*.jsx|*.md|*.mdx|*.mjs|*.scss|*.ts|*.tsx|*.yaml|*.yml)
+      prettier_files+=("$file")
+      ;;
+  esac
+done < <(git diff --name-only --diff-filter=ACMRT -z "$base" --)
+
+if ((${#prettier_files[@]})); then
+  ./UI/node_modules/.bin/prettier --check -- "${prettier_files[@]}"
+fi

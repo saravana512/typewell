@@ -10,7 +10,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "test": "tsc src/app/settings.ts src/features/progress/history.ts src/features/learn/fingers.ts src/features/learn/curriculum.ts src/features/learn/lessonProgress.ts src/features/sound/soundStyles.ts --rootDir src --outDir .test-build --target ES2022 --module ES2022 --moduleResolution bundler --strict --skipLibCheck && node --test tests/*.test.mjs",
+    "test": "tsc src/app/settings.ts src/features/progress/history.ts src/features/learn/fingers.ts src/features/learn/curriculum.ts src/features/learn/lessonProgress.ts src/features/practice/testConfig.ts src/features/practice/passages.ts src/features/sound/soundStyles.ts --rootDir src --outDir .test-build --target ES2022 --module ES2022 --moduleResolution bundler --strict --skipLibCheck && node --test tests/*.test.mjs",
+    "test:e2e": "playwright test",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.25.0",
+    "@playwright/test": "1.66.1",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
     "@vitejs/plugin-react": "^4.4.1",

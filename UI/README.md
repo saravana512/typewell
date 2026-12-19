@@ -18,21 +18,23 @@ Open the local URL printed by Vite.
 npm run build  # Type-check and create the production build in dist/
 npm run lint   # Run ESLint
 npm test       # Test settings validation and history comparisons (Node test runner)
+npm exec playwright install chromium  # Install the browser for end-to-end tests
+npm run test:e2e  # Exercise the main user flows in Chromium
 npm run preview
 ```
 
 ## Source layout
 
-| Directory | Owns |
-| --- | --- |
-| [`src/app`](src/app) | App shell, navigation, and persisted practice/display settings |
-| [`src/features/practice`](src/features/practice) | Test options, passage generation, session state, typing input and caret, and results |
-| [`src/features/progress`](src/features/progress) | Stored history, comparisons, personal bests, and the progress view |
-| [`src/features/display`](src/features/display) | Theme palettes, appearance settings, and the theme picker |
-| [`src/features/sound`](src/features/sound) | Audio playback, sound preferences, and volume controls |
-| [`src/features/guide`](src/features/guide) | The typing handbook content, page, and responsive styles |
-| [`src/features/learn`](src/features/learn) | Interactive touch-typing course, curriculum, finger guidance, and saved lesson progress |
-| [`src/shared`](src/shared) | Reusable UI (headings, icons, banners, charts) and global styles |
+| Directory                                        | Owns                                                                                    |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| [`src/app`](src/app)                             | App shell, navigation, and persisted practice/display settings                          |
+| [`src/features/practice`](src/features/practice) | Test options, passage generation, session state, typing input and caret, and results    |
+| [`src/features/progress`](src/features/progress) | Stored history, comparisons, personal bests, and the progress view                      |
+| [`src/features/display`](src/features/display)   | Theme palettes, appearance settings, and the theme picker                               |
+| [`src/features/sound`](src/features/sound)       | Audio playback, sound preferences, and volume controls                                  |
+| [`src/features/guide`](src/features/guide)       | The typing handbook content, page, and responsive styles                                |
+| [`src/features/learn`](src/features/learn)       | Interactive touch-typing course, curriculum, finger guidance, and saved lesson progress |
+| [`src/shared`](src/shared)                       | Reusable UI (headings, icons, banners, charts) and global styles                        |
 
 Keep feature-specific styles and logic with the feature. The app owns the active
 session so switching pages does not interrupt the timer. Shared display
