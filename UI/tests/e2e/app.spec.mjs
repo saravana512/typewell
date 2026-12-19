@@ -210,3 +210,24 @@ test('mobile layout keeps the practice input visible and within the viewport', a
     await page.evaluate(() => document.documentElement.clientWidth),
   )
 })
+
+test('long passages keep the DOM small and still highlight typing and corrections', async ({
+  page,
+}) => {
+  await openApp(page)
+
+  const words = page.locator('.typing-words')
+  const passage = await words.textContent()
+  expect(passage.split(' ')).toHaveLength(350)
+  await expect(words.locator(':scope > span')).toHaveCount(2)
+
+  const input = page.getByRole('textbox', { name: 'Typing test input' })
+  await input.pressSequentially(`${passage.slice(0, 2)}!`)
+  await expect(words.locator('.correct')).toHaveText(passage.slice(0, 2))
+  await expect(words.locator('.incorrect')).toHaveText(passage[2])
+
+  await input.press('Backspace')
+  await expect(words.locator('.incorrect')).toHaveCount(0)
+  await expect(words.locator('.current-character')).toHaveText(passage[2])
+  await expect(words).toHaveText(passage)
+})

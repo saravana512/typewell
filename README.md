@@ -74,6 +74,13 @@ npm --prefix UI run build -- --base /typewell/
 The formatting check applies to changed files that Prettier supports; stage new
 files so Git includes them in the changed-file check. See the [CI workflow](.github/workflows/deploy-pages.yml).
 
+## Performance
+
+The production build uses Vite's tree shaking and minification. The practice
+screen loads immediately; lessons, the handbook, progress, and result charts
+load on demand. Practice text uses a single text node for the untouched part
+of the passage and groups adjacent highlights to keep the page lightweight.
+
 ## Privacy and saved progress
 
 Typewell has no account system or application backend. Practice history, lesson

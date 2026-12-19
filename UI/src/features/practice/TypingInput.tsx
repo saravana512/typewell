@@ -1,8 +1,16 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { ComponentPropsWithRef } from 'react'
 import type { CaretStyle, TypingFont } from '../display/themes'
 
-export function TypingInput({ typed, passage, focused, running, caretStyle, typingFont, inputProps }: {
+export function TypingInput({
+  typed,
+  passage,
+  focused,
+  running,
+  caretStyle,
+  typingFont,
+  inputProps,
+}: {
   typed: string
   passage: string
   focused: boolean
@@ -14,6 +22,16 @@ export function TypingInput({ typed, passage, focused, running, caretStyle, typi
   const textRef = useRef<HTMLDivElement>(null)
   const characterRef = useRef<HTMLSpanElement>(null)
   const caretRef = useRef<HTMLSpanElement>(null)
+  const typedRuns = useMemo(() => {
+    const runs: { start: number; end: number; correct: boolean }[] = []
+    for (let index = 0; index < typed.length; index++) {
+      const correct = typed[index] === passage[index]
+      const last = runs[runs.length - 1]
+      if (last?.correct === correct) last.end = index + 1
+      else runs.push({ start: index, end: index + 1, correct })
+    }
+    return runs
+  }, [typed, passage])
 
   const positionCaret = useCallback((animate: boolean) => {
     const character = characterRef.current
@@ -33,10 +51,15 @@ export function TypingInput({ typed, passage, focused, running, caretStyle, typi
     const x = isLine ? Math.max(0, left) : left
     const caretHeight = styleName === 'underline' ? 2 : height
     const caretWidth = isLine ? 2 : Math.max(characterBox.width, 2)
-    const y = styleName === 'underline'
-      ? characterTop + characterBox.height - caretHeight
-      : styleName === 'block' ? characterTop : characterTop + (characterBox.height - height) / 2
-    const smooth = animate && caret.dataset.positioned === 'true' &&
+    const y =
+      styleName === 'underline'
+        ? characterTop + characterBox.height - caretHeight
+        : styleName === 'block'
+          ? characterTop
+          : characterTop + (characterBox.height - height) / 2
+    const smooth =
+      animate &&
+      caret.dataset.positioned === 'true' &&
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches
     caret.dataset.smooth = String(smooth)
     caret.style.width = `${caretWidth}px`
@@ -64,7 +87,9 @@ export function TypingInput({ typed, passage, focused, running, caretStyle, typi
     if (!caret || caretStyle !== 'line') return
     caret.dataset.idle = 'false'
     if (!focused) return
-    const timer = window.setTimeout(() => { caret.dataset.idle = 'true' }, 550)
+    const timer = window.setTimeout(() => {
+      caret.dataset.idle = 'true'
+    }, 550)
     return () => window.clearTimeout(timer)
   }, [typed, passage, caretStyle, focused])
 
@@ -76,7 +101,9 @@ export function TypingInput({ typed, passage, focused, running, caretStyle, typi
     const observer = new ResizeObserver(reposition)
     observer.observe(container)
     document.fonts.addEventListener('loadingdone', reposition)
-    void document.fonts.ready.then(() => { if (active) reposition() })
+    void document.fonts.ready.then(() => {
+      if (active) reposition()
+    })
     return () => {
       active = false
       observer.disconnect()
@@ -87,17 +114,30 @@ export function TypingInput({ typed, passage, focused, running, caretStyle, typi
   return (
     <div className={`typing-area ${focused ? 'focused' : ''}`}>
       <div className="typing-words" ref={textRef} aria-hidden="true">
-        {passage.split('').map((char, index) => (
-          <span key={index}
-            ref={index === typed.length ? characterRef : undefined}
-            className={index === typed.length ? 'current-character' : index < typed.length ? char === typed[index] ? 'correct' : 'incorrect' : undefined}>
-            {char}
+        {typedRuns.map(({ start, end, correct }) => (
+          <span key={start} className={correct ? 'correct' : 'incorrect'}>
+            {passage.slice(start, end)}
           </span>
         ))}
-        <span ref={caretRef} className="typing-caret" data-style={caretStyle}><span key={caretStyle === 'line' ? 'line' : typed.length} /></span>
+        {typed.length < passage.length && (
+          <span ref={characterRef} className="current-character">
+            {passage[typed.length]}
+          </span>
+        )}
+        {passage.slice(typed.length + 1)}
+        <span ref={caretRef} className="typing-caret" data-style={caretStyle}>
+          <span key={caretStyle === 'line' ? 'line' : typed.length} />
+        </span>
       </div>
-      <textarea {...inputProps} aria-label="Typing test input" autoComplete="off" autoCorrect="off"
-        autoCapitalize="off" spellCheck={false} aria-describedby="typing-instructions" />
+      <textarea
+        {...inputProps}
+        aria-label="Typing test input"
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        aria-describedby="typing-instructions"
+      />
     </div>
   )
 }
