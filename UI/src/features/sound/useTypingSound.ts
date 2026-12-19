@@ -1,22 +1,43 @@
 import { useEffect, useRef, useState } from 'react'
+import { preload } from 'react-dom'
+import { DEFAULT_SOUND_STYLE, parseSoundStyle, SOUND_STYLES, SOUND_TAP_COUNT } from './soundStyles'
+import type { SoundStyle } from './soundStyles'
 
 const SOUND_STORAGE_KEY = 'typewell.typing-sound.v1'
 const VOLUME_STORAGE_KEY = 'typewell.typing-volume.v1'
+const STYLE_STORAGE_KEY = 'typewell.typing-sound-style.v1'
+
+function recordingUrl(style: SoundStyle) {
+  return `${import.meta.env.BASE_URL}sounds/${SOUND_STYLES[style].file}`
+}
+
+async function loadRecording(context: AudioContext, style: SoundStyle): Promise<AudioBuffer> {
+  const response = await fetch(recordingUrl(style), { signal: AbortSignal.timeout(10000) })
+  if (!response.ok) throw new Error(`Keyboard recording returned ${response.status}.`)
+  const recording = await context.decodeAudioData(await response.arrayBuffer())
+  if (recording.length < Math.round(SOUND_TAP_COUNT * SOUND_STYLES[style].tapSeconds * recording.sampleRate)) {
+    throw new Error('Keyboard recording is too short.')
+  }
+  return recording
+}
 
 export function useTypingSound(onStorageError: (message: string) => void) {
   const [enabled, setEnabled] = useState(true)
   const [volume, setVolume] = useState(100)
+  const [style, setStyle] = useState<SoundStyle>(DEFAULT_SOUND_STYLE)
   const [showNotice, setShowNotice] = useState(false)
   const [soundError, setSoundError] = useState('')
   const audioContext = useRef<AudioContext | null>(null)
-  const decodedAudio = useRef<Promise<AudioBuffer> | null>(null)
+  const recordings = useRef(new Map<SoundStyle, Promise<AudioBuffer>>())
   const soundAllowed = useRef(true)
   const volumeLevel = useRef(100)
+  const selectedStyle = useRef<SoundStyle>(DEFAULT_SOUND_STYLE)
+  const playback = useRef({ active: false, revision: 0 })
   const audioSources = useRef(new Map<AudioBufferSourceNode, { gain: GainNode; level: number }>())
-  const mounted = useRef(false)
 
   useEffect(() => {
-    mounted.current = true
+    const session = playback.current
+    session.active = true
     try {
       const savedSound = localStorage.getItem(SOUND_STORAGE_KEY)
       if (savedSound !== null && savedSound !== 'true' && savedSound !== 'false') {
@@ -35,19 +56,26 @@ export function useTypingSound(onStorageError: (message: string) => void) {
         setVolume(value)
       }
       if (savedSound === null) localStorage.setItem(SOUND_STORAGE_KEY, 'true')
+      selectedStyle.current = parseSoundStyle(localStorage.getItem(STYLE_STORAGE_KEY))
+      setStyle(selectedStyle.current)
     } catch (cause) {
       console.error('Could not restore or save typing sound preferences:', cause)
       setSoundError('Your sound preferences could not be loaded or saved. Use the sound controls to try again.')
     }
+    if (soundAllowed.current && volumeLevel.current > 0) {
+      preload(recordingUrl(selectedStyle.current), { as: 'fetch', crossOrigin: 'anonymous' })
+    }
     const sources = audioSources.current
+    const cachedRecordings = recordings.current
     return () => {
-      mounted.current = false
+      session.active = false
+      session.revision++
       soundAllowed.current = false
       sources.forEach((_, source) => source.stop())
       sources.clear()
       const context = audioContext.current
       audioContext.current = null
-      decodedAudio.current = null
+      cachedRecordings.clear()
       if (context && context.state !== 'closed') {
         void context.close().catch((cause: unknown) => console.error('Could not close typing audio:', cause))
       }
@@ -59,6 +87,7 @@ export function useTypingSound(onStorageError: (message: string) => void) {
     setEnabled(next)
     setShowNotice(false)
     if (!next) {
+      playback.current.revision++
       audioSources.current.forEach((_, source) => source.stop())
       audioSources.current.clear()
     }
@@ -72,6 +101,7 @@ export function useTypingSound(onStorageError: (message: string) => void) {
   function updateVolume(value: number) {
     volumeLevel.current = value
     setVolume(value)
+    if (value === 0) playback.current.revision++
     audioSources.current.forEach(({ gain, level }) => {
       gain.gain.setTargetAtTime(level * value / 100, gain.context.currentTime, 0.005)
     })
@@ -82,6 +112,20 @@ export function useTypingSound(onStorageError: (message: string) => void) {
     }
   }
 
+  function updateStyle(next: SoundStyle) {
+    if (selectedStyle.current === next) return
+    playback.current.revision++
+    selectedStyle.current = next
+    setStyle(next)
+    setSoundError('')
+    try { localStorage.setItem(STYLE_STORAGE_KEY, next) }
+    catch (cause) {
+      console.error('Could not save typing sound style:', cause)
+      onStorageError('Your sound style could not be saved. It will only apply until you reload.')
+    }
+    void playSound('prepare')
+  }
+
   function toggleSound() {
     const next = !enabled
     setSoundError('')
@@ -89,28 +133,34 @@ export function useTypingSound(onStorageError: (message: string) => void) {
     if (next) void playSound('prepare')
   }
 
-  async function playSound(phase: 'press' | 'prepare', key = '') {
+  async function playSound(phase: 'press' | 'prepare' | 'preview', key = '') {
     if (!soundAllowed.current || volumeLevel.current === 0) return
     if (phase === 'prepare' && !navigator.userActivation?.isActive) return
     const requestedAt = performance.now()
+    const requestedStyle = selectedStyle.current
+    const session = playback.current
+    const revision = session.revision
+    const canPlay = () => session.active && soundAllowed.current && volumeLevel.current > 0 && session.revision === revision
     try {
       if (typeof AudioContext !== 'function') throw new Error('Web Audio is not supported.')
       const context = audioContext.current ?? new AudioContext({ latencyHint: 'interactive' })
       audioContext.current = context
       if (context.state === 'suspended') await context.resume()
-      if (!soundAllowed.current || !mounted.current) return
+      if (!canPlay()) return
       if (context.state !== 'running') throw new Error('Audio playback is paused or blocked by the browser.')
-      decodedAudio.current ??= fetch(`${import.meta.env.BASE_URL}sounds/keyboard-taps-clean.wav`, { signal: AbortSignal.timeout(10000) })
-        .then(response => {
-          if (!response.ok) throw new Error(`Keyboard recording returned ${response.status}.`)
-          return response.arrayBuffer()
+      const cache = recordings.current
+      let pending = cache.get(requestedStyle)
+      if (!pending) {
+        pending = loadRecording(context, requestedStyle).catch((cause: unknown) => {
+          if (cache.get(requestedStyle) === pending) cache.delete(requestedStyle)
+          throw cause
         })
-        .then(data => context.decodeAudioData(data))
-      const recording = await decodedAudio.current
-      if (!soundAllowed.current || volumeLevel.current === 0 || !mounted.current || audioContext.current !== context) return
-      if (recording.duration < 0.72) throw new Error('Keyboard recording is too short.')
+        cache.set(requestedStyle, pending)
+      }
+      const recording = await pending
+      if (!canPlay()) return
       // Discard cold-load keystrokes instead of replaying them in a delayed burst.
-      if (phase === 'prepare' || performance.now() - requestedAt > 120) return
+      if (phase === 'prepare' || (phase === 'press' && performance.now() - requestedAt > 120)) return
 
       let sampleIndex: number
       let pitch = 1
@@ -132,7 +182,7 @@ export function useTypingSound(onStorageError: (message: string) => void) {
       const source = context.createBufferSource()
       const gain = context.createGain()
       source.buffer = recording
-      source.playbackRate.value = pitch
+      source.playbackRate.value = requestedStyle === 'classic' ? pitch : 1
       const level = sampleIndex >= 6 ? 0.75 : 0.65
       gain.gain.value = level * volumeLevel.current / 100
       source.connect(gain)
@@ -143,15 +193,20 @@ export function useTypingSound(onStorageError: (message: string) => void) {
         gain.disconnect()
         audioSources.current.delete(source)
       }
-      source.start(context.currentTime, sampleIndex * 0.08, 0.08)
+      const { tapSeconds } = SOUND_STYLES[requestedStyle]
+      source.start(context.currentTime, sampleIndex * tapSeconds, tapSeconds)
     } catch (cause) {
+      if (!canPlay()) return
       console.error('Could not play typing sound:', cause)
-      if (!mounted.current || !soundAllowed.current) return
-      decodedAudio.current = null
       updateEnabled(false)
       setSoundError('Typing sound is unavailable. Check your browser audio settings, then enable sound to retry.')
     }
   }
 
-  return { enabled, volume, showNotice, soundError, dismissNotice: () => setShowNotice(false), toggleSound, updateVolume, playSound }
+  return {
+    enabled, volume, style, showNotice, soundError,
+    dismissNotice: () => setShowNotice(false),
+    toggleSound, updateVolume, updateStyle, playSound,
+    previewSound: () => { void playSound('preview', 't') },
+  }
 }

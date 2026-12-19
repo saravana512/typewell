@@ -84,30 +84,41 @@ preferences and audio controls are reused in the desktop sidebar and mobile top 
 - Escape restarts the practice test; Tab moves between controls.
 - The typing area focuses automatically when practice opens or test options change.
   Start typing at the blinking caret; the timer waits for your first keystroke.
-- Recorded keyboard sounds, enabled by default at 100% volume for new users.
+- The original Classic keyboard sound is enabled by default at 100% volume for new users.
   A dismissible first-visit notice explains that sound is on.
-- Open the speaker beside the light/dark appearance control to mute/unmute or
-  adjust volume with the slider and minus/plus buttons (0-100%). On mobile,
-  both appearance and sound controls are in the top bar. Escape closes the sound
-  panel without restarting the test.
+- Open the speaker beside the appearance control to choose **Classic**, **Soft (Topre)**,
+  **Creamy (linear)**, **Tactile (MX Brown)**, **Clicky (MX Blue)**, or
+  **Typewriter**. Use **Preview** to hear the selected style
+  without starting a test. The same menu includes the mute toggle and volume
+  controls (0-100%). On mobile, both appearance and sound controls are in the
+  top bar. Escape closes the sound panel without restarting the test.
 
-Mute and volume preferences are saved in this browser. Existing saved mute
-preferences are respected. Muting keeps your chosen volume; 0% is silent.
-Audio begins only after interaction, subject to browser audio permissions.
+Sound style, mute, and volume preferences are saved in this browser. Existing
+mute and volume preferences are respected. Both typing and preview stay silent
+when muted or at 0%. Audio begins only after interaction, subject to browser
+audio permissions.
 
-Typing sounds use `public/sounds/keyboard-taps-clean.wav`, a cleaned copy of the
+Classic uses `public/sounds/keyboard-taps-clean.wav`, a cleaned copy of the
 supplied recording. The unchanged original is kept at `public/sounds/keyboard-taps.wav`.
 The cleaned version removes sub-70Hz rumble, gently rolls off above 12kHz,
 adds a 1.5dB presence boost at 2.8kHz, and uses light transient compression and
 per-tap level balancing. Short fades prevent clicks at slice boundaries, with
 peaks below -2dBFS. It retains the original 44.1kHz, 16-bit mono format and
-does not synthesize or replace the recorded key sounds.
+does not synthesize or replace the recorded key sounds. The alternative sounds
+are real recordings: Mechvibes' Topre, EnjoyPBT Oreo, Cherry MX Brown and
+Cherry MX Blue keyboards, and a Smith-Corona typewriter. Each keyboard tap keeps
+the full press and release of the key. See the
+[sound credits](public/sounds/credits.txt) for sources, edits, and licenses.
 
-Web Audio plays an 80ms slice per press, with different taps for letters, Space,
-Enter, and Backspace/Delete. Only practice input triggers sounds; modifier keys,
-shortcuts, and held-key repeats do not. Mobile text input is supported. Turning
-sound off also stops active taps. Playback/load errors show a message and switch
-sound off; enable it again to retry. No audio library or backend is needed.
+Web Audio plays the selected recording per press: 80ms slices for Classic and
+240ms slices at the original pitch for the other styles. Letters, Space, Enter,
+and Backspace/Delete use different taps. Packs are hosted with the app; the
+saved, audible selection preloads without starting playback. Apart from previews,
+only practice input triggers sounds; modifier keys, shortcuts, and held-key
+repeats do not. Mobile text input
+is supported. Turning sound off also stops active taps. Playback/load errors show
+a message and switch sound off; enable it again to retry. No audio library or
+backend is needed.
 
 The timer starts on the first keystroke and continues when focus leaves the test.
 WPM counts correct characters, with five characters per word. Accuracy counts all

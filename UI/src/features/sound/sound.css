@@ -3,18 +3,24 @@
 .sound-settings summary::-webkit-details-marker { display: none; }
 .sound-settings summary:hover, .sound-settings[open] summary { background: var(--soft-green); }
 .sound-settings summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-.sound-popover { position: absolute; bottom: calc(100% + 10px); left: 0; width: 240px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: 0 8px 30px color-mix(in srgb, var(--ink) 15%, transparent); z-index: 8; }
+.sound-popover { position: absolute; bottom: calc(100% + 10px); left: 0; width: 240px; max-height: calc(100dvh - 150px); overflow: auto; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: 0 8px 30px color-mix(in srgb, var(--ink) 15%, transparent); z-index: 8; }
 .sound-popover-heading, .volume-label, .volume-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .sound-popover-heading { font-size: 14px; margin-bottom: 20px; }
 .sound-popover-heading strong { font-weight: 500; }
 .sound-popover .sound-toggle { padding: 5px 10px; border-radius: 5px; background: var(--key); font-size: 12px; }
 .sound-popover .sound-toggle.enabled { background: var(--soft-green); }
+.sound-style-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin-bottom: 16px; }
+.sound-style-controls label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+.sound-style-controls select, .sound-style-controls button { min-width: 0; min-height: 34px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--key); color: var(--ink); font: inherit; font-size: 12px; }
+.sound-style-controls select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sound-style-controls button:hover:not(:disabled) { background: var(--soft-green); }
 .volume-label { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
 .volume-label output { font-variant-numeric: tabular-nums; }
 .volume-controls button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 5px; background: var(--key); font-size: 17px; flex-shrink: 0; }
 .volume-controls input { width: 100%; min-width: 0; margin: 0; accent-color: var(--green); cursor: pointer; }
 .volume-controls input:focus-visible { outline: 2px solid var(--focus); outline-offset: 5px; }
 .sound-popover p { font-size: 11px; line-height: 1.7; color: var(--muted); margin: 12px 0 0; }
+.sound-credits { text-decoration: underline; }
 .mobile-sound-settings { display: none; }
 .sound-notice { display: flex; align-items: center; gap: 12px; padding: 14px 17px; margin-bottom: 25px; border: 1px solid var(--line); border-radius: 9px; background: var(--soft-green); color: var(--green); }
 .sound-notice > svg { flex-shrink: 0; }
@@ -28,5 +34,5 @@
 
 @media (max-width: 600px) {
   .mobile-sound-settings { display: block; }
-  .mobile-sound-settings .sound-popover { top: calc(100% + 10px); bottom: auto; left: auto; right: 0; }
+  .mobile-sound-settings .sound-popover { top: calc(100% + 10px); bottom: auto; left: auto; right: 0; max-height: calc(100dvh - 128px); }
 }

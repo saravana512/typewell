@@ -26,7 +26,7 @@ const STEPS = [
   {
     target: 'sound-settings',
     title: 'Find your typing rhythm',
-    description: 'Open the speaker to toggle key sounds or adjust their volume. You can mute them whenever you like.',
+    description: 'Open the speaker to choose and preview a typing sound, adjust its volume, or mute it.',
   },
   {
     target: 'nav-learn',

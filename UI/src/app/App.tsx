@@ -83,8 +83,9 @@ export default function App() {
     return <>
       <ThemeControls mobile={mobile} options={settings} activeTheme={activeTheme} dark={dark} systemDark={systemDark}
         favoritesOnly={favoritesOnly} onFavoritesOnlyChange={setFavoritesOnly} onChange={updateSettings} />
-      <SoundControls mobile={mobile} enabled={sound.enabled} volume={sound.volume}
-        onToggle={sound.toggleSound} onVolumeChange={sound.updateVolume} />
+      <SoundControls mobile={mobile} enabled={sound.enabled} volume={sound.volume} style={sound.style}
+        onToggle={sound.toggleSound} onVolumeChange={sound.updateVolume}
+        onStyleChange={sound.updateStyle} onPreview={sound.previewSound} />
     </>
   }
 

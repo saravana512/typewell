@@ -1,0 +1,24 @@
+Typewell typing sound credits
+
+Classic
+The original Typewell recording, unchanged by the additional sound packs.
+
+Soft (Topre), Creamy (linear), Tactile (MX Brown), Clicky (MX Blue)
+Keyboard sounds from Mechvibes (https://mechvibes.com).
+"Topre Purple Hybrid - PBT", "EG Oreo", "Cherry MX Brown - PBT" and
+"Cherry MX Blue - PBT" by Hai Nguyen, copyright (c) Hai Nguyen.
+Creative Commons Attribution 4.0 International:
+https://creativecommons.org/licenses/by/4.0/
+Source: https://github.com/hainguyents13/mechvibes/tree/7074575c7af03f9ea644e8fee3cdbd564b453a0f/soundpacks/keyboard
+Upstream license and disclaimer: https://github.com/hainguyents13/mechvibes/blob/7074575c7af03f9ea644e8fee3cdbd564b453a0f/soundpacks/LICENSE
+
+Typewriter
+"Smith-Corona Prestige Auto 12 typing" by lonemonk, via Wikimedia Commons.
+Creative Commons Attribution 3.0 Unported:
+https://creativecommons.org/licenses/by/3.0/
+Source: https://commons.wikimedia.org/wiki/File:Smith-Corona_Prestige_Auto_12_typing.ogg
+
+Typewell adapted these recordings by selecting individual key presses (the
+recorded letter, Space, Enter and Backspace keys for the keyboard packs, and
+separate isolated strikes for the typewriter), trimming lead-in, applying fades
+and level matching, and converting to mono 16-bit PCM WAV.
