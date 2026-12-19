@@ -43,7 +43,7 @@ export function PracticePage({
   const {
     status,
     elapsed,
-    typed,
+    alignment,
     passage,
     wpm,
     accuracy,
@@ -57,10 +57,8 @@ export function PracticePage({
   const running = status === 'running'
   const isTimed = mode === 'time'
   const goal = mode === 'quote' ? passage.split(' ').length : wordCount
-  const completedWords = typed.length === passage.length ? goal : typed.split(' ').length - 1
-  const progress = finished
-    ? 100
-    : (isTimed ? elapsed / duration : typed.length / passage.length) * 100
+  const { completedWords, cursor } = alignment
+  const progress = finished ? 100 : (isTimed ? elapsed / duration : cursor / passage.length) * 100
   const matchingHistory = comparableResults(history, config)
   const best = Math.max(0, ...matchingHistory.map((result) => result.wpm))
 
@@ -136,7 +134,7 @@ export function PracticePage({
             </LazyContent>
           ) : (
             <TypingInput
-              typed={typed}
+              alignment={alignment}
               passage={passage}
               focused={focused}
               running={running}

@@ -231,3 +231,40 @@ test('long passages keep the DOM small and still highlight typing and correction
   await expect(words.locator('.current-character')).toHaveText(passage[2])
   await expect(words).toHaveText(passage)
 })
+
+for (const [name, firstWord, error, accuracy] of [
+  ['an extra letter', 'txhe', 'x', 89],
+  ['a missing letter', 'te', 'h', 88],
+]) {
+  test(`practice recovers from ${name} without marking later correct letters wrong`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Math.random = () => 0
+    })
+    await openApp(page)
+    await page.getByRole('button', { name: 'Words' }).click()
+    await page.getByRole('button', { name: '10', exact: true }).click()
+
+    const words = page.locator('.typing-words')
+    const input = page.getByRole('textbox', { name: 'Typing test input' })
+    await input.pressSequentially(firstWord)
+    await expect(words.locator('.incorrect')).toHaveText([error])
+    await expect(words.locator('.current-character')).toHaveText(' ')
+
+    await input.pressSequentially(' the ')
+    await expect(words.locator('.incorrect')).toHaveText([error])
+    await expect(words.locator('.correct').last()).toContainText('e the')
+    await expect(words.locator('.current-character')).toHaveText('t')
+    await expect(page.locator('.mini-stat').filter({ hasText: 'accuracy' })).toContainText(
+      `${accuracy}%`,
+    )
+    const rest = Array(8).fill('the').join(' ')
+    await input.pressSequentially(rest.slice(0, -1))
+    await expect(words.locator('.current-character')).toHaveText('e')
+    await input.pressSequentially('e')
+    await expect(
+      page.getByText('1 mistyped or skipped characters, including corrected mistakes'),
+    ).toBeVisible()
+  })
+}

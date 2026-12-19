@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import type { ComponentPropsWithRef } from 'react'
 import type { CaretStyle, TypingFont } from '../display/themes'
+import type { alignPassage } from './alignPassage'
 
 export function TypingInput({
-  typed,
+  alignment,
   passage,
   focused,
   running,
@@ -11,7 +12,7 @@ export function TypingInput({
   typingFont,
   inputProps,
 }: {
-  typed: string
+  alignment: ReturnType<typeof alignPassage>
   passage: string
   focused: boolean
   running: boolean
@@ -22,16 +23,7 @@ export function TypingInput({
   const textRef = useRef<HTMLDivElement>(null)
   const characterRef = useRef<HTMLSpanElement>(null)
   const caretRef = useRef<HTMLSpanElement>(null)
-  const typedRuns = useMemo(() => {
-    const runs: { start: number; end: number; correct: boolean }[] = []
-    for (let index = 0; index < typed.length; index++) {
-      const correct = typed[index] === passage[index]
-      const last = runs[runs.length - 1]
-      if (last?.correct === correct) last.end = index + 1
-      else runs.push({ start: index, end: index + 1, correct })
-    }
-    return runs
-  }, [typed, passage])
+  const { runs, cursor } = alignment
 
   const positionCaret = useCallback((animate: boolean) => {
     const character = characterRef.current
@@ -76,7 +68,7 @@ export function TypingInput({
 
   useLayoutEffect(() => {
     positionCaret(running)
-  }, [typed, passage, running, positionCaret])
+  }, [alignment, passage, running, positionCaret])
 
   useLayoutEffect(() => {
     positionCaret(false)
@@ -91,7 +83,7 @@ export function TypingInput({
       caret.dataset.idle = 'true'
     }, 550)
     return () => window.clearTimeout(timer)
-  }, [typed, passage, caretStyle, focused])
+  }, [alignment, passage, caretStyle, focused])
 
   useEffect(() => {
     const container = textRef.current
@@ -114,19 +106,19 @@ export function TypingInput({
   return (
     <div className={`typing-area ${focused ? 'focused' : ''}`}>
       <div className="typing-words" ref={textRef} aria-hidden="true">
-        {typedRuns.map(({ start, end, correct }) => (
-          <span key={start} className={correct ? 'correct' : 'incorrect'}>
-            {passage.slice(start, end)}
+        {runs.map(({ text, match }, index) => (
+          <span key={index} className={match}>
+            {text}
           </span>
         ))}
-        {typed.length < passage.length && (
+        {cursor < passage.length && (
           <span ref={characterRef} className="current-character">
-            {passage[typed.length]}
+            {passage[cursor]}
           </span>
         )}
-        {passage.slice(typed.length + 1)}
+        {passage.slice(cursor + 1)}
         <span ref={caretRef} className="typing-caret" data-style={caretStyle}>
-          <span key={caretStyle === 'line' ? 'line' : typed.length} />
+          <span key={caretStyle === 'line' ? 'line' : cursor} />
         </span>
       </div>
       <textarea

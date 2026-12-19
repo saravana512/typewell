@@ -123,8 +123,10 @@ a message and switch sound off; enable it again to retry. No audio library or
 backend is needed.
 
 The timer starts on the first keystroke and continues when focus leaves the test.
-WPM counts correct characters, with five characters per word. Accuracy counts all
-inserted characters, including mistakes later corrected. Pasting is disabled.
+WPM counts correct characters, with five characters per word. Practice aligns
+input within each word so an extra or missed letter does not throw off the next
+word. Accuracy includes mistyped keys, skipped letters, and mistakes later
+corrected. Pasting is disabled.
 Changing test options starts a fresh test.
 
 There are no backend calls, authentication, or server-side persistence. `../BE`
